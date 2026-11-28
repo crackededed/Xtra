@@ -4,16 +4,31 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-11-28
+
 ### Changed
 - Floating chat is redesigned. It sits on a rounded card that stays dark over video in every theme, and its new Aa button switches between Clear (only the text, outlined so it stays readable on any picture), Shade and Solid, three text sizes and bold text, without reconnecting chat. The Settings slider still sets any opacity in between; a chat whose opacity was never changed now starts on Shade.
-- Move floating chat directly by its top drag strip (or by its header while the player controls show) and resize it at any time from the corner grip, whether the player controls are shown or hidden. The card moves 1:1 under your finger, stays clamped inside cutouts, system bars and the keyboard, stays exactly where you drop it, and is never moved or hidden by the player controls. Position and size are remembered per channel with a last-used fallback, and positions saved by 1.7.0 carry over. With the message box open, the grip sits just above it.
+- Move floating chat directly from its top drag bar (or by its header while the player controls show); a tap on the bar or between the header buttons still reaches the chat underneath, and dragging from a side edge moves the card instead of triggering system back. The corner resize grip appears while the player controls show (an active resize finishes even if the controls hide) and sits just above the message box when it is open. The card moves 1:1 under your finger, stays clamped inside cutouts, system bars and the keyboard, stays exactly where you drop it, and is never moved or hidden by the player controls. Quality, Speed and More open above the card, and it fades back during brightness, volume, seek and speed sliders. Position and size are remembered per channel with a last-used fallback, and positions saved by 1.7.0 carry over.
 - New floating chat options in Aa and Settings → Chat: Fade old messages (lines fade 10 seconds after they arrive and come back with the controls) and Reply bar (a message box that stays open). Without the reply bar, the header's keyboard button opens the box for one message. New messages slide in instead of jumping.
+- Following → Live reloads by itself every two minutes while on screen and when you come back to it so ended streams leave the list without a pull to refresh (#128). The reload is quiet, preserves scroll position unless at the top, and waits while offline instead of emptying the list.
+- Updated German translation from upstream Xtra.
 
 ### Fixed
 - Floating chat no longer catches taps with an invisible drag bar along its top while the player controls are hidden.
 - Floating chat hides in picture-in-picture instead of covering the small video, and comes back afterwards.
 - Changing floating chat's look no longer reconnects chat or clears its history.
 - Hide chat in the player's More menu now hides floating chat too, instead of leaving the card on screen.
+- Taps on chat poll and prediction cards and on the room status banner no longer open the menu of the message behind them; their close buttons still work (#129).
+- `/timeout` sent through Helix now sends durations in seconds instead of turning them into permanent bans, and rejects invalid durations with a notice.
+- Rewind live stream → Watch from beginning starts at the beginning instead of near the live edge, including after a restart.
+- A VoD that rebuffers no longer brings hidden controls back up.
+- The Display mode dialog closes with Cancel instead of No.
+- Lifting either finger of a pinch commits it even with a third finger down; a pinch fades the controls out like seek and speed do; and a player shorter than 94 dp shows the seek track without clipping its caption (#121).
+- A clip download with chat finishes with the chat it saved when the clip's VoD was deleted instead of staying "Downloading"; other chat failures leave the download resumable (#117).
+- Restoring a settings backup is no longer undone by the next settings change (#120).
+
+### Release metadata
+- Version 1.7.1 uses version code 20 and retains database version 36. Scope, residual limitations and upgrade guidance: `docs/release-notes/1.7.1.md`.
 
 ## [1.7.0] - 2026-11-21
 

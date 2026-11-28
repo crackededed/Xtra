@@ -132,18 +132,19 @@ test("verifyPromotion rejects every mismatched field", () => {
   assert.throws(() => verifyPromotion({ extra: true }, validManifestFields), /manifest schema mismatch/);
 });
 
-test("1.7.0 release metadata is finalized", () => {
+test("1.7.1 release metadata is finalized", () => {
   const buildGradle = fs.readFileSync("app/build.gradle.kts", "utf8");
   const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
   const bundledChangelog = fs.readFileSync("app/src/main/res/raw/thysttv_changelog.md", "utf8");
-  const releaseNotes = fs.readFileSync("docs/release-notes/1.7.0.md", "utf8");
-  const fastlaneNotes = fs.readFileSync("fastlane/metadata/android/en-US/changelogs/19.txt", "utf8");
+  const releaseNotes = fs.readFileSync("docs/release-notes/1.7.1.md", "utf8");
+  const fastlaneNotes = fs.readFileSync("fastlane/metadata/android/en-US/changelogs/20.txt", "utf8");
 
   assert.deepEqual(readVersionConfig(buildGradle), {
-    versionName: "1.7.0",
-    versionCode: 19,
+    versionName: "1.7.1",
+    versionCode: 20,
   });
-  assert.match(changelog, /^## \[1\.7\.0\] - \d{4}-\d{2}-\d{2}$/m);
+  assert.match(changelog, /^## \[1\.7\.1\] - \d{4}-\d{2}-\d{2}$/m);
+  assert.match(bundledChangelog, /^# ThystTV 1\.7\.1$/m);
   assert.match(bundledChangelog, /^# ThystTV 1\.7\.0$/m);
   assert.match(bundledChangelog, /^# ThystTV 1\.6\.0$/m);
   assert.match(bundledChangelog, /^# ThystTV 1\.5\.2$/m);
@@ -153,11 +154,11 @@ test("1.7.0 release metadata is finalized", () => {
   assert.match(bundledChangelog, /^# ThystTV 1\.3\.1$/m);
   assert.match(bundledChangelog, /^# ThystTV 1\.3\.0$/m);
   assert.match(bundledChangelog, /^# ThystTV 1\.2\.1$/m);
-  assert.match(releaseNotes, /^# ThystTV 1\.7\.0$/m);
-  assert.match(releaseNotes, /Material 3 Expressive/);
-  assert.match(releaseNotes, /Gesture indicator/);
-  assert.match(releaseNotes, /Stop casting/i);
-  assert.match(releaseNotes, /database version 36, unchanged from\s+1\.6\.0/i);
+  assert.match(releaseNotes, /^# ThystTV 1\.7\.1$/m);
+  assert.match(releaseNotes, /Floating chat/);
+  assert.match(releaseNotes, /Following → Live/);
+  assert.match(releaseNotes, /Watch from beginning/);
+  assert.match(releaseNotes, /database version 36, unchanged from\s+1\.7\.0/i);
   assert.doesNotMatch(releaseNotes, /TBD|TODO|placeholder|Release notes were not found/i);
   assert.ok(fastlaneNotes.length <= 500);
 });
