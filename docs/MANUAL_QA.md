@@ -32,8 +32,9 @@ source tree.
   reach chat underneath; side-edge drags move the card instead of going back), corner
   resize grip shows only with player controls and finishes an active resize if controls
   hide, **Aa** switches Clear/Shade/Solid, text sizes, Bold, Fade old messages and Reply
-  bar without reconnecting chat, menus open above the card, gesture sliders fade the
-  card, and PiP / Hide chat hide and restore it cleanly.
+  bar without reconnecting chat, Quality/Speed/More draw in front of the card (**Aa**
+  opens beside it on the video side), gesture sliders fade the card, and PiP / Hide chat
+  hide and restore it cleanly.
 - [ ] Player safety pass: live/VoD playback and resume, stream switching, minimize/restore,
   close/reopen, PiP/background audio, speed/quality and audio-only labels, brightness/volume/
   seek/pinch gestures, Watch from beginning (0:00), VoD rebuffer keeping hidden controls

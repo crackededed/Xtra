@@ -8,12 +8,12 @@ ThystTV 1.7.1 rebuilds floating chat as a rounded card you can drag anywhere and
 - Showing the player controls brings up the card's header (**Aa**, message box and close) and a resize grip on the corner facing the video. With the controls hidden, nothing extra covers the video; a resize you started finishes even if the controls hide.
 - **Aa** switches the background between **Clear** (outlined text only), **Shade** and **Solid**, picks one of three text sizes, and turns **Bold text**, **Fade old messages** and **Reply bar** on or off (also in Settings → Chat), without reconnecting chat.
 - Each channel remembers the card's size and position; positions saved by 1.7.0 carry over.
-- Quality, Speed and More open above the card, and it fades back while you swipe brightness, volume, seek or speed.
+- Quality, Speed and More draw in front of the card, and it fades back while you swipe brightness, volume, seek or speed.
 - With gesture navigation, dragging a card that sits against a side edge moves the card instead of going back.
 
 ## Lists and chat
 
-- Following → Live reloads by itself every two minutes while it is on screen, and when you come back to it, so streams that ended leave the list without a pull to refresh. The reload is quiet, keeps your scroll position unless you are at the top, and waits while you are offline instead of emptying the list (#128).
+- Following → Live reloads by itself every two minutes while it is on screen, and right away when you come back to an older list, so streams that ended leave the list without a pull to refresh. The reload is quiet, keeps your scroll position unless you are at the top, and waits while you are offline instead of emptying the list (#128).
 - Taps on chat poll and prediction cards and on the room status banner no longer open the menu of the message behind them; their close buttons still work (#129).
 - `/timeout user 10m` sent through Helix now times the user out for ten minutes instead of banning them permanently.
 
