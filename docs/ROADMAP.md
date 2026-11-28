@@ -1,6 +1,27 @@
 # Roadmap
 
-## 1.7.0 / code 19
+## 1.7.1 / code 20
+
+- Rebuilt floating chat card: drag flush to any edge or corner from the top drag
+  bar (taps pass through to chat, side-edge drags override gesture navigation),
+  resize from the corner grip while player controls show, and restyle live via **Aa**
+  (Clear/Shade/Solid, three text sizes, Bold, Fade old messages, Reply bar) with
+  per-channel memory carrying over 1.7.0 positions.
+- Quiet auto-refresh on Following → Live every two minutes and on return (#128),
+  preserving scroll position and waiting offline; tap shield on chat poll,
+  prediction and room-status cards (#129); Helix `/timeout` durations sent in seconds.
+- Player, gesture and reliability fixes: Watch from beginning starts at 0:00, VoD
+  controls stay hidden through rebuffers, Display mode picker dismisses with Cancel,
+  pinch/short-seek gesture edge cases (#121), clip chat downloads on deleted VoDs
+  (#117), settings backup restore persistence (#120) and upstream German strings.
+
+The source is prepared for 1.7.1; database version remains 36. Publication requires
+the signed candidate, upgrade from official 1.7.0, exact-APK device approval and
+independent release reviews. See `release-notes/1.7.1.md`, `MANUAL_QA.md` and
+`RELEASE_PROCESS.md`; candidate evidence belongs in the release PR/workflow record
+so recording QA does not change the frozen source SHA.
+
+## Upgrade baseline: 1.7.0 / code 19 (published November 21, 2026)
 
 - Material 3 Expressive gesture sliders and optional "Number in the center"
   indicator style, with smooth 1% brightness/volume, accelerating VoD seek with
@@ -14,13 +35,9 @@
   `clips.twitch.tv` header order and embed links, and clip download duration/chat
   window fixes.
 
-The source is prepared for 1.7.0; database version remains 36. Publication requires
-the signed candidate, upgrade from official 1.6.0, exact-APK device approval and
-independent release reviews. See `release-notes/1.7.0.md`, `MANUAL_QA.md` and
-`RELEASE_PROCESS.md`; candidate evidence belongs in the release PR/workflow record
-so recording QA does not change the frozen source SHA.
+See `release-notes/1.7.0.md` for the previous release's scope and limitations.
 
-## Upgrade baseline: 1.6.0 / code 18 (published November 13, 2026)
+## Previous release: 1.6.0 / code 18 (published November 13, 2026)
 
 - Spoiler Shield for channels and categories across lists, the player,
   notifications, bookmarks and downloads.

@@ -15,6 +15,36 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### 1.7.1 signed release candidate
+
+On November 28 the maintainer tested the floating chat v2 debug build on a physical
+phone and confirmed free placement, drag feel and options, leading to the final grip
+change (`9072ca18f`, bundled in `debug-patch171-9f9e5cb58`). Debug builds do not
+certify the signed release APK. Record exact candidate SHA, run ID, APK hash, device
+and results in the release PR/RC evidence; adding evidence must not change the frozen
+source tree.
+
+- [ ] Upgrade official 1.7.0 with the exact signed 1.7.1/code20 APK; preserve accounts,
+  settings, Stats, bookmarks, downloads and saved floating chat positions. Signed-in
+  offline cold start: Saved/Bookmarks/Downloads remain usable; restore networking and
+  retry.
+- [ ] Floating chat card: drag flush to every edge/corner from the top drag bar (taps
+  reach chat underneath; side-edge drags move the card instead of going back), corner
+  resize grip shows only with player controls and finishes an active resize if controls
+  hide, **Aa** switches Clear/Shade/Solid, text sizes, Bold, Fade old messages and Reply
+  bar without reconnecting chat, Quality/Speed/More draw in front of the card (**Aa**
+  opens beside it on the video side), gesture sliders fade the card, and PiP / Hide chat
+  hide and restore it cleanly.
+- [ ] Player safety pass: live/VoD playback and resume, stream switching, minimize/restore,
+  close/reopen, PiP/background audio, speed/quality and audio-only labels, brightness/volume/
+  seek/pinch gestures, Watch from beginning (0:00), VoD rebuffer keeping hidden controls
+  down, and Display mode Cancel.
+- [ ] Lists, chat and reliability: Following → Live quiet 2-minute auto-refresh and
+  offline hold (#128), poll/prediction/room-status card tap shield (#129), Helix
+  `/timeout` durations, clip chat download when VoD is deleted (#117), settings backup
+  restore surviving subsequent settings edits (#120) and German UI layout check.
+- [ ] Updater discovery, install permission and installer handover.
+
 ### 1.7.1 fixes
 
 Required for the integration debug build of the 1.7.1 fix branches. None of these has been
