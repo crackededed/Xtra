@@ -105,6 +105,10 @@ and uses the normal default factory. This also covers local playback with Cast o
   The host's root carries `elevation="24dp"` so open menus draw above the floating chat
   host (10dp). `<include>` ignores `android:elevation`, so it must stay on the included
   root (`PlayerPopupContentTest` checks the order).
+- VoD playback state changes open the controls only when the play button is
+  needed (paused, ended, idle). A rebuffer during playback only renews controls
+  that are already up (`PlayerControllerPolicy`), as Media3's PlayerView does;
+  before 1.7.1 every stall brought them up and stepped the floating chat aside.
 
 ## Mini-player geometry
 
@@ -721,6 +725,15 @@ seeking within the live source cannot serve them, and larger Media3 buffers do n
 change that. With neither a recording nor saved video, the player stays live and shows the
 unavailable message.
 
+A rewind never starts at exactly 0 ms (`LiveRewind.startPosition`). The recording of a
+broadcast that is still going and the local buffer are growing EVENT playlists, which Media3
+plays as live, and its `MaskingMediaSource` replaces a start position of 0 with the live
+window's default position, the live edge. Before 1.7.1, "Watch from beginning" (and a preset
+longer than the recording) therefore started about 30 seconds before the end. The clamp is
+applied twice: on the handoff in `startPlayer()`, and in `playVideo()` for a rewind restarted
+after process death or a lost source, which no longer has its handoff and may resume at 0.
+Ordinary VoDs are not clamped.
+
 ## Local rewind buffer
 
 Off by default (`C.PLAYER_LIVE_DVR`, `C.PLAYER_LIVE_DVR_SIZE`), and wired only to the
@@ -993,6 +1006,7 @@ At minimum, player work should request human verification for:
 - controls show stale speed/quality
 - more than one player popup is visible, or popup content survives minimize/PiP/rotation
 - controls auto-hide while a popup is open or fail to resume auto-hide after dismissal
+- controls appear by themselves during VoD playback (stall or rebuffer)
 - sleep timer closes the wrong player
 - PiP remains enabled after player close
 - orientation recreates UI with stale player state
