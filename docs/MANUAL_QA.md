@@ -15,6 +15,86 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### 1.7.1 signed release candidate
+
+On November 28 the maintainer tested the floating chat v2 debug build on a physical
+phone and confirmed free placement, drag feel and options, leading to the final grip
+change (`9072ca18f`, bundled in `debug-patch171-9f9e5cb58`). Debug builds do not
+certify the signed release APK. Record exact candidate SHA, run ID, APK hash, device
+and results in the release PR/RC evidence; adding evidence must not change the frozen
+source tree.
+
+- [ ] Upgrade official 1.7.0 with the exact signed 1.7.1/code20 APK; preserve accounts,
+  settings, Stats, bookmarks, downloads and saved floating chat positions. Signed-in
+  offline cold start: Saved/Bookmarks/Downloads remain usable; restore networking and
+  retry.
+- [ ] Floating chat card: drag flush to every edge/corner from the top drag bar (taps
+  reach chat underneath; side-edge drags move the card instead of going back), corner
+  resize grip shows only with player controls and finishes an active resize if controls
+  hide, **Aa** switches Clear/Shade/Solid, text sizes, Bold, Fade old messages and Reply
+  bar without reconnecting chat, Quality/Speed/More draw in front of the card (**Aa**
+  opens beside it on the video side), gesture sliders fade the card, and PiP / Hide chat
+  hide and restore it cleanly.
+- [ ] Player safety pass: live/VoD playback and resume, stream switching, minimize/restore,
+  close/reopen, PiP/background audio, speed/quality and audio-only labels, brightness/volume/
+  seek/pinch gestures, Watch from beginning (0:00), VoD rebuffer keeping hidden controls
+  down, and Display mode Cancel.
+- [ ] Lists, chat and reliability: Following → Live quiet 2-minute auto-refresh and
+  offline hold (#128), poll/prediction/room-status card tap shield (#129), Helix
+  `/timeout` durations, clip chat download when VoD is deleted (#117), settings backup
+  restore surviving subsequent settings edits (#120) and German UI layout check.
+- [ ] Updater discovery, install permission and installer handover.
+
+### 1.7.1 fixes
+
+Required for the integration debug build of the 1.7.1 fix branches. None of these has been
+checked on a device yet.
+
+- [ ] Chat `/timeout` while signed in with the Helix (API) login: `/timeout <user> 10m`,
+  `/timeout <user> 300`, `/timeout <user>` (10 minutes) and `/timeout <user> 1w` time the
+  user out for that long, not a ban; `/timeout <user> soon` and `/timeout <user> 3w` show
+  the invalid-duration notice and change nothing. Use a channel you moderate and a test
+  account; `/untimeout` afterwards.
+- [ ] Clip download with **Download chat** on finishes as Downloaded; a clip whose VoD is
+  gone downloads without replay chat. Turn networking off during the chat step: the
+  download ends as paused (Pending) and resumes, never stuck at Downloading.
+- [ ] Settings backup and restore: back up, change several settings, restore only the
+  settings `.xml`, then change any setting and reopen Settings; the restored values stay.
+  Restore settings and database together in either pick order: both are restored and
+  the app restarts once. Picking another `.xml` file (not a settings backup) changes nothing.
+- [ ] Landscape VoD: start a pinch while the controls show; they fade out and the Fit/Fill
+  slider reads clearly. Three-finger pinch: lift one of the first two fingers while the
+  third stays down; the pinch commits and nothing else starts until all fingers lift.
+- [ ] Seek in a very short freeform/desktop window (shorter than about 94 dp): the slider
+  shows without a clipped caption; a normal window still shows the caption.
+- [ ] German UI (Settings → Language → Deutsch): main tabs, sort/period dialog, downloads,
+  player and chat strings read naturally and none are cut off at 100% and 200% font size.
+- [ ] On a live stream with a recording, Rewind live stream → Watch from beginning: playback
+  starts at 0:00 of the recording, not near its end. Watch last 3 minutes still starts
+  about three minutes before the edge. With Settings → Player → "Save positions of watched videos" off,
+  background the app during that playback, simulate process death
+  (`adb shell am kill <package>`) and return to it: it resumes at the start, not the edge.
+- [ ] On a live stream with no recording and the local rewind buffer on (and enough free
+  storage), Watch from beginning starts at the oldest saved moment, not near live.
+- [ ] Player ⋮ → Display mode: the dialog's button reads Cancel and closes it unchanged.
+- [ ] VoD with the controls hidden: throttle or drop the network until it rebuffers and
+  resumes; the controls stay hidden (the floating chat card stays put). Pause, the end of
+  the VoD and a playback error still bring the controls up. A tap during a stall still
+  shows them and they hide again after 3 s.
+- [ ] Following > Live (#128): leave it open while a followed stream ends; within about two
+  minutes its card leaves the list without a pull to refresh and without a spinner. Scroll
+  down, wait: the list doesn't jump to the top. Switch to another app or tab for a few
+  minutes and come back: the list reloads at once. Pull to refresh still shows the spinner.
+  In airplane mode the list keeps its streams and doesn't retry in a loop; turn it off and
+  the list reloads by itself. With no followed streams live, "Nothing here" stays put
+  through a reload (no spinner flash).
+- [ ] Chat poll and prediction cards (#129): tapping the card's text or options opens no
+  message menu and selects nothing behind it; the card's close button still works. The same
+  for the room status banner shown for a few seconds on joining (slow mode, followers-only).
+  With TalkBack on, the cards don't announce "double tap to activate".
+- [ ] Regression pass: live/VoD playback, stream switching, minimize/restore, close/reopen,
+  PiP/background, speed/quality, gestures and floating chat.
+
 ### 1.7.0 signed release candidate
 
 On November 21 the maintainer tested the combined debug build (`debug-cutoutedge-a90fc3dc9`)
@@ -902,6 +982,103 @@ Launcher entry `ui/main/LaunchActivity.kt`
 - [ ] Minimize/restore, close/reopen, switch VoDs/live streams, rotate and enter/leave
   PiP/background during a drag. No old preview or image request survives.
 - [ ] Live/VoD playback, speed/quality, gestures and floating chat remain usable.
+
+### Floating chat redesign
+
+Landscape phone and tablet, live stream and VoD, dark and light app theme, on
+bright and dark video. Repeat the core rows with an RTL language.
+
+- [ ] Fresh install: the first floating chat opens top right on Shade. A chat
+  whose opacity was set before keeps that value (0 shows Clear).
+- [ ] Aa: Clear, Shade and Solid switch at once without reconnecting chat
+  (history stays). Clear shows only text; it stays readable on white and busy
+  video, emotes included. Text size and Bold apply to existing lines.
+- [ ] Settings → Chat: the opacity slider, text size, Bold, Fade old messages
+  and Reply bar change an open floating chat live after returning to the player.
+- [ ] Controls hidden: the pill shows and there is no resize grip on the
+  card. Drag from the top band moves the card 1:1 under the finger,
+  goes flush against all four usable edges (never leaves the screen, never stops
+  short), and stays at the exact drop spot with no snap or bounce. Dragged to
+  the top, chat text reaches the top edge of the screen with no dead band. The
+  chat fills the card under the band: a tap there still opens the top chat
+  line's message actions and closes a poll, prediction or raid card; the faint
+  pill bar may lie over the status strip text but stays readable. Pressing and
+  holding the band, then dragging, moves the card without popping a chat line's
+  tooltip. In a busy chat that is still scrolling, a drag from the band moves
+  the card every time. With the controls shown, two fingers on the card
+  (header plus grip) move or resize it as one gesture, never both. Resizing a left-side card with
+  a second finger handed over does not jump.
+- [ ] Controls shown: the top header (optional compose, Aa, close) appears
+  over the top of the chat without moving, fading or hiding the card, and the
+  chat does not shift when the controls show or hide. Dragging by the header (including starting on Aa or close) moves the
+  card without firing the button, while a tap presses it, also a slow one. A tap
+  on the header's empty part reaches the chat under it (the top line's actions,
+  a raid card). Known trade-off: a poll, prediction or raid card's close button
+  sits under the header's close, so while the controls show that spot closes
+  floating chat; with the controls hidden it closes the card. The corner resize
+  grip fades in with the header and out with it.
+- [ ] Gesture navigation: with the card flush against the left or right edge,
+  a drag that starts on its top band (or header) right at the edge moves the
+  card instead of going back. A chat scroll lower down at the edge may still
+  trigger back, like any app.
+- [ ] Resize: with the controls shown, the corner grip resizes live, and a
+  resize keeps going if the controls hide mid-gesture, keeping the outer edge fixed and clamping to min/max size and
+  usable bounds; flipping the card to the left side moves the grip to the
+  bottom-right corner. It saves on release; a plain tap on the grip does
+  not shrink a saved size on a short screen. Two fingers on the card do not
+  resize it (there is no card pinch).
+- [ ] Controls toggling mid-gesture: start a drag or resize, toggle controls on
+  or off, and finish the gesture — it completes cleanly and saves without
+  jumping or getting stuck.
+- [ ] Start a drag, put a second finger down and lift the first: the card
+  follows the second finger without jumping.
+- [ ] With the card open, open Quality, Speed, More and Aa: each menu draws
+  above the card, and every chip and close button can be tapped. In landscape Aa
+  opens beside the card on the video side first so changes are visible live.
+- [ ] Brightness, volume, seek and speed swipes: the card fades back to 25%
+  while the gesture slider shows and returns when it clears. A tap or chat swipe
+  does not fade it.
+- [ ] Position memory: move and resize chat on channel A, open channel B (starts
+  where A left it), move it, return to A (A's place). Upgrading from 1.7.0
+  migrates a channel's old pixel position cleanly once.
+- [ ] Rotation, split-screen resize, camera cutout on either side (including
+  draw-behind-cutouts) and three-button navigation: the card re-places from
+  saved fractions and stays clamped inside the usable area; short screens trim
+  oldest lines first.
+- [ ] RTL language: dragging, resizing, grip placement and saved position match
+  the physical side of the screen and do not jump when resized.
+- [ ] Fade old messages on: lines fade after 10 seconds and return with the
+  controls, while scrolled back, touching or typing.
+- [ ] Signed in on a live stream: header keyboard button opens the message box
+  for one message and closes after sending or leaving it empty. Reply bar on:
+  box stays open and the grip sits just above it (and above a "Replying to"
+  line), never over the text field, Send or Emotes, and still resizes. Closing
+  or sending a reply lowers the grip back onto the box. Widening the card with
+  the keyboard up keeps its saved height and spot once the keyboard closes. With the
+  emote menu open on a short card the grip may hide until the menu closes. Keyboard clamps the card above the keys and restores its position
+  when closed; on a short landscape phone the card shrinks to fit above the keys
+  and restores when closed. Copy and Reply from message actions open the box.
+  Signed out or VoD: no keyboard button.
+- [ ] Light app theme: the message box, its hint, icons and reply preview read
+  as white on the dark card; names keep readable colours on the card.
+- [ ] More menu while floating: the chat bar item shows and toggles the Reply
+  bar; "Hide chat" (if enabled in Settings) hides the floating card.
+- [ ] Hide the floating chat and, during its fade, switch to the sidebar, rotate
+  to portrait, minimize or enter PiP: the sidebar shows its chat, never an empty
+  panel, and no stale card remains.
+- [ ] Clear: painted names (gradient and image paints) are outlined like the
+  other text and show no box; emotes draw once, without a dark double. Painted
+  names in message and reply dialogs look as before.
+- [ ] TalkBack: the card offers move left/right, larger and smaller actions.
+- [ ] Minimize / restore, PiP, portrait, close / reopen, stream switching:
+  minimize hides the card immediately and maximize fades it back in at its saved
+  place; PiP hides and restores it; portrait docks it to sidebar; no empty card,
+  duplicate chat, or stale card over the mini-player.
+- [ ] Sidebar ↔ floating ↔ hidden by double tap, chat button and swipe; pinch
+  during a double tap still restores the previous mode. Tabletop docks the chat
+  and floats it again after unfolding.
+- [ ] Live/VoD playback, stream switching, speed/quality, all gestures and
+  system animations off (animator duration scale 0) remain usable.
 
 ### Optional chat in picture-in-picture
 

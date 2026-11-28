@@ -1,3 +1,45 @@
+# ThystTV 1.7.1
+
+ThystTV 1.7.1 rebuilds floating chat as a rounded card you can drag anywhere and restyle from the player, reloads Following → Live on its own so ended streams drop out, and fixes rewinding from the beginning, timeouts sent from chat, clip chat downloads, restored settings, taps on chat poll cards and several gesture and player edge cases.
+
+## Floating chat
+
+- Floating chat is a rounded card that fills with chat. Drag it from the thin bar at its top to anywhere on screen, flush against every edge and corner; it stays exactly where you drop it, kept clear only of camera cutouts, the system bars and the keyboard. A tap on the bar still reaches the chat underneath.
+- Showing the player controls brings up the card's header (**Aa**, message box and close) and a resize grip on the corner facing the video. With the controls hidden, nothing extra covers the video; a resize you started finishes even if the controls hide.
+- **Aa** switches the background between **Clear** (outlined text only), **Shade** and **Solid**, picks one of three text sizes, and turns **Bold text**, **Fade old messages** and **Reply bar** on or off (also in Settings → Chat), without reconnecting chat.
+- Each channel remembers the card's size and position; positions saved by 1.7.0 carry over.
+- Quality, Speed and More draw in front of the card, and it fades back while you swipe brightness, volume, seek or speed.
+- With gesture navigation, dragging a card that sits against a side edge moves the card instead of going back.
+
+## Lists and chat
+
+- Following → Live reloads by itself every two minutes while it is on screen, and right away when you come back to an older list, so streams that ended leave the list without a pull to refresh. The reload is quiet, keeps your scroll position unless you are at the top, and waits while you are offline instead of emptying the list (#128).
+- Taps on chat poll and prediction cards and on the room status banner no longer open the menu of the message behind them; their close buttons still work (#129).
+- `/timeout user 10m` sent through Helix now times the user out for ten minutes instead of banning them permanently.
+
+## Player and gestures
+
+- **Rewind live stream → Watch from beginning** starts at the beginning instead of about 30 seconds before the live edge, also after a restart.
+- A VoD that rebuffers no longer brings hidden controls back up.
+- The Display mode dialog closes with **Cancel** instead of **No**.
+- Lifting either finger of a pinch commits it, even with a third finger down; a pinch fades the controls out like seek and speed do; and a player shorter than 94 dp shows the seek track without clipping its caption (#121).
+
+## Downloads, backups and translations
+
+- A clip download with chat finishes with the chat it saved when the clip's VoD was deleted, instead of staying "Downloading"; other chat failures leave the download resumable (#117).
+- Restoring a settings backup is no longer undone by the next settings change (#120).
+- Updated German translation from upstream Xtra.
+
+## Scope and limitations
+
+Google Cast remains experimental and off by default. While the player controls show, the floating chat header can cover what sits under it, including a pinned poll or prediction card's close button and, with the card in a top corner, the player's own top-row buttons; move the card or let the controls hide to reach them. New strings fall back to English where not yet translated.
+
+## Upgrading
+
+Version 1.7.1 uses version code 20 and database version 36, unchanged from 1.7.0. Install the official signed APK over official 1.7.0 to retain accounts, settings, Stats, bookmarks, downloads and floating chat positions. Debug builds use a separate application ID.
+
+See the [APK verification guide](https://github.com/tzii/ThystTV/blob/master/docs/APK_VERIFICATION.md) for checksum and official signing-certificate verification.
+
 # ThystTV 1.7.0
 
 ThystTV 1.7.0 redesigns player gesture feedback with Material 3 Expressive sliders and an optional centered-number style, smooths brightness, volume and accelerating VoD seek gestures, keeps chat reconnecting over weak connections, keeps sign-in open when returning from an authenticator app, and refines Settings, portrait live controls, Cast stop controls and clip links/downloads.
