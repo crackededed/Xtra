@@ -433,11 +433,9 @@ class MediaPlayerService : BasePlaybackService() {
                     } else {
                         qualities?.let { list ->
                             qualities = list
-                                .sortedWith(
-                                    compareByDescending<VideoQuality> { it.bitrate }
-                                        .thenByDescending { it.frameRate }
-                                        .thenByDescending { it.resolution }
-                                )
+                                .sortedByDescending { it.bitrate }
+                                .sortedByDescending { it.frameRate }
+                                .sortedByDescending { it.resolution }
                                 .toMutableList().apply {
                                     find { it.name.equals("source", true) }?.let { source ->
                                         remove(source)
@@ -515,6 +513,7 @@ class MediaPlayerService : BasePlaybackService() {
                         }
                     }
                 }
+                else -> stopSelf()
             }
         }
     }
@@ -537,7 +536,10 @@ class MediaPlayerService : BasePlaybackService() {
                                     val source = uri.getQueryParameter("allow_source") == null
                                     val audio = uri.getQueryParameter("allow_audio_only") == null
                                     val lowLatency = uri.getQueryParameter("fast_bread") == null
-                                    if (source || audio || lowLatency) {
+                                    val unavailable = uri.getQueryParameter("include_unavailable") == null
+                                    val supportedCodecs = prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264")
+                                    val codecs = !supportedCodecs.isNullOrBlank() && uri.getQueryParameter("supported_codecs") == null
+                                    if (source || audio || lowLatency || unavailable || codecs) {
                                         uri.buildUpon().apply {
                                             if (source) {
                                                 appendQueryParameter("allow_source", "true")
@@ -547,6 +549,12 @@ class MediaPlayerService : BasePlaybackService() {
                                             }
                                             if (lowLatency) {
                                                 appendQueryParameter("fast_bread", "true")
+                                            }
+                                            if (unavailable) {
+                                                appendQueryParameter("include_unavailable", "true")
+                                            }
+                                            if (codecs) {
+                                                appendQueryParameter("supported_codecs", supportedCodecs)
                                             }
                                         }.build()
                                     } else uri
@@ -819,25 +827,25 @@ class MediaPlayerService : BasePlaybackService() {
                         }
                     }
                     if (!playlist.isNullOrBlank()) {
-                        val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList().ifEmpty {
-                            Regex("NAME=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
+                        val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList().ifEmpty {
+                            Regex("NAME=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
                         }
-                        val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                        val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toMutableList()
-                        val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toMutableList()
-                        val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                        val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toMutableList()
+                        val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                        val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toList()
+                        val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toList()
+                        val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                        val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toList()
                         val list = stableVariantIds.mapIndexedNotNull { index, variantId ->
                             urls.getOrNull(index)?.let { url ->
-                                VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                                if (!variantId.endsWith("-portrait")) {
+                                    VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                                } else null
                             }
                         }
                         qualities = list
-                            .sortedWith(
-                                compareByDescending<VideoQuality> { it.bitrate }
-                                    .thenByDescending { it.frameRate }
-                                    .thenByDescending { it.resolution }
-                            )
+                            .sortedByDescending { it.bitrate }
+                            .sortedByDescending { it.frameRate }
+                            .sortedByDescending { it.resolution }
                             .toMutableList().apply {
                                 find { it.name.equals("source", true) }?.let { source ->
                                     remove(source)
@@ -878,8 +886,7 @@ class MediaPlayerService : BasePlaybackService() {
                 networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
                 gqlHeaders = TwitchApiHelper.getGQLHeaders(this, prefs().getBoolean(C.TOKEN_INCLUDE_TOKEN_STREAM, true)),
                 channelLogin = channelLogin,
-                randomDeviceId = prefs().getBoolean(C.TOKEN_RANDOM_DEVICE_ID, true),
-                xDeviceId = prefs().getString(C.TOKEN_X_DEVICE_ID, "twitch-web-wall-mason"),
+                platform = prefs().getString(C.TOKEN_PLATFORM, "web"),
                 playerType = prefs().getString(C.TOKEN_PLAYER_TYPE, "site"),
                 supportedCodecs = prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264"),
                 proxyPlaybackAccessToken = streamProxy != null,
@@ -887,6 +894,7 @@ class MediaPlayerService : BasePlaybackService() {
                 proxyPort = streamProxy?.port,
                 proxyUser = streamProxy?.username,
                 proxyPassword = streamProxy?.password,
+                proxyTimeout = prefs().getString(C.PROXY_TIMEOUT, "3000")?.toIntOrNull() ?: 3000,
                 enableIntegrity = prefs().getBoolean(C.ENABLE_INTEGRITY, false) && streamProxy == null
             )
         } catch (e: Exception) {
@@ -910,7 +918,6 @@ class MediaPlayerService : BasePlaybackService() {
                         networkLibrary = prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
                         gqlHeaders = TwitchApiHelper.getGQLHeaders(this@MediaPlayerService, prefs().getBoolean(C.TOKEN_INCLUDE_TOKEN_VIDEO, true)),
                         videoId = videoId,
-                        playerType = prefs().getString(C.TOKEN_PLAYER_TYPE_VIDEO, "channel_home_live"),
                         supportedCodecs = prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264"),
                         enableIntegrity = prefs().getBoolean(C.ENABLE_INTEGRITY, false),
                     )
@@ -1026,11 +1033,9 @@ class MediaPlayerService : BasePlaybackService() {
                                             VideoQuality(name, resolution, frameRate.toFloat(), url = url)
                                         }
                                         qualities = list
-                                            .sortedWith(
-                                                compareByDescending<VideoQuality> { it.bitrate }
-                                                    .thenByDescending { it.frameRate }
-                                                    .thenByDescending { it.resolution }
-                                            )
+                                            .sortedByDescending { it.bitrate }
+                                            .sortedByDescending { it.frameRate }
+                                            .sortedByDescending { it.resolution }
                                             .toMutableList().apply {
                                                 find { it.name.equals("source", true) }?.let { source ->
                                                     remove(source)
@@ -1078,18 +1083,25 @@ class MediaPlayerService : BasePlaybackService() {
                         }
                     }
                     if (!playlist.isNullOrBlank()) {
-                        val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                        val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                        val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toMutableList()
-                        val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toMutableList()
-                        val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                        val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toMutableList()
-                        playlist.lines().filter { it.startsWith("#EXT-X-SESSION-DATA") }.let { list ->
-                            if (list.isNotEmpty()) {
+                        val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                        val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                        val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toList()
+                        val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toList()
+                        val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                        val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toList()
+                        val list = stableVariantIds.mapIndexedNotNull { index, variantId ->
+                            urls.getOrNull(index)?.let { url ->
+                                if (!variantId.endsWith("-portrait")) {
+                                    VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                                } else null
+                            }
+                        }.toMutableList()
+                        playlist.lines().filter { it.startsWith("#EXT-X-SESSION-DATA") }.let { lines ->
+                            if (lines.isNotEmpty()) {
                                 val url = urls.firstOrNull()?.takeIf { it.contains("/index-") }
                                 val variantId = stableVariantIds.firstOrNull()
                                 if (url != null && variantId != null) {
-                                    list.forEach { line ->
+                                    lines.forEach { line ->
                                         val id = Regex("DATA-ID=\"(.+?)\"").find(line)?.groups?.get(1)?.value
                                         if (id == "com.amazon.ivs.unavailable-media") {
                                             val value = Regex("VALUE=\"(.+?)\"").find(line)?.groups?.get(1)?.value
@@ -1115,7 +1127,9 @@ class MediaPlayerService : BasePlaybackService() {
                                                                 if (filterReasons != null) {
                                                                     for (filterIndex in 0 until filterReasons.length()) {
                                                                         val filter = filterReasons.optString(filterIndex)
-                                                                        if (filter == "FR_CODEC_NOT_REQUESTED") {
+                                                                        if (filter == "FR_CODEC_NOT_REQUESTED"
+                                                                            || filter == "FR_DUALFORMAT_INCOMPATIBLE" // portrait
+                                                                        ) {
                                                                             skip = true
                                                                             break
                                                                         }
@@ -1127,28 +1141,24 @@ class MediaPlayerService : BasePlaybackService() {
                                                                     val frameRate = obj.optString("FRAME-RATE").toFloatOrNull()
                                                                     val bitrate = obj.optInt("BANDWIDTH")
                                                                     val codec = obj.optString("CODECS")
-                                                                    if (!newVariantId.isNullOrBlank()) {
-                                                                        stableVariantIds.add(newVariantId)
-                                                                        if (!resolution.isNullOrBlank()) {
-                                                                            resolutions.add(resolution)
-                                                                        }
-                                                                        if (frameRate != null && frameRate > 0) {
-                                                                            frameRates.add(frameRate)
-                                                                        }
-                                                                        if (bitrate > 0) {
-                                                                            bitrates.add(bitrate)
-                                                                        }
-                                                                        if (!codec.isNullOrBlank()) {
-                                                                            codecs.add(codec)
-                                                                        }
-                                                                        urls.add(url.replace(
-                                                                            "$variantId/index-",
-                                                                            if (urls.find { it.contains("chunked/index-") } == null && newVariantId != "audio_only") {
-                                                                                "chunked/index-"
-                                                                            } else {
-                                                                                "$newVariantId/index-"
-                                                                            }
-                                                                        ))
+                                                                    if (!newVariantId.isNullOrBlank() && !newVariantId.endsWith("-portrait")) {
+                                                                        list.add(
+                                                                            VideoQuality(
+                                                                                name = newVariantId,
+                                                                                resolution = resolution.takeIf { !it.isNullOrBlank() }?.substringAfter('x')?.toIntOrNull(),
+                                                                                frameRate = frameRate.takeIf { it != null && it > 0 },
+                                                                                bitrate = bitrate.takeIf { it > 0 },
+                                                                                codecs = codec.takeIf { !it.isNullOrBlank() },
+                                                                                url = url.replace(
+                                                                                    "$variantId/index-",
+                                                                                    if (list.find { it.url?.contains("chunked/index-") == true } == null && newVariantId != "audio_only") {
+                                                                                        "chunked/index-"
+                                                                                    } else {
+                                                                                        "$newVariantId/index-"
+                                                                                    }
+                                                                                )
+                                                                            )
+                                                                        )
                                                                     }
                                                                 }
                                                             }
@@ -1161,17 +1171,10 @@ class MediaPlayerService : BasePlaybackService() {
                                 }
                             }
                         }
-                        val list = stableVariantIds.mapIndexedNotNull { index, newVariantId ->
-                            urls.getOrNull(index)?.let { url ->
-                                VideoQuality(newVariantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
-                            }
-                        }
                         qualities = list
-                            .sortedWith(
-                                compareByDescending<VideoQuality> { it.bitrate }
-                                    .thenByDescending { it.frameRate }
-                                    .thenByDescending { it.resolution }
-                            )
+                            .sortedByDescending { it.bitrate }
+                            .sortedByDescending { it.frameRate }
+                            .sortedByDescending { it.resolution }
                             .toMutableList().apply {
                                 find { it.name.equals("source", true) }?.let { source ->
                                     remove(source)
@@ -1292,6 +1295,7 @@ class MediaPlayerService : BasePlaybackService() {
                         networkLibrary = networkLibrary,
                         gqlHeaders = TwitchApiHelper.getGQLHeaders(this@MediaPlayerService),
                         clipId = clipId,
+                        supportedCodecs = prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264"),
                         enableIntegrity = prefs().getBoolean(C.ENABLE_INTEGRITY, false)
                     )
                 } catch (e: Exception) {
@@ -1308,11 +1312,9 @@ class MediaPlayerService : BasePlaybackService() {
                         }
                     }
                     qualities = filtered
-                        .sortedWith(
-                            compareByDescending<VideoQuality> { it.bitrate }
-                                .thenByDescending { it.frameRate }
-                                .thenByDescending { it.resolution }
-                        )
+                        .sortedByDescending { it.bitrate }
+                        .sortedByDescending { it.frameRate }
+                        .sortedByDescending { it.resolution }
                         .toMutableList().apply {
                             add(VideoQuality(VideoQuality.AUDIO_ONLY_QUALITY))
                         }
@@ -1512,20 +1514,15 @@ class MediaPlayerService : BasePlaybackService() {
                                 or PlaybackState.ACTION_REWIND
                                 or PlaybackState.ACTION_FAST_FORWARD
                                 or PlaybackState.ACTION_SET_RATING
-                                or PlaybackState.ACTION_PLAY_PAUSE).let {
+                                or PlaybackState.ACTION_PLAY_PAUSE
+                                or PlaybackState.ACTION_PREPARE).let {
                             if (showSeekbar) {
                                 it or PlaybackState.ACTION_SEEK_TO
                             } else {
                                 it
                             }.let {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                    (it or PlaybackState.ACTION_PREPARE).let {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                            it or PlaybackState.ACTION_SET_PLAYBACK_SPEED
-                                        } else {
-                                            it
-                                        }
-                                    }
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    it or PlaybackState.ACTION_SET_PLAYBACK_SPEED
                                 } else {
                                     it
                                 }

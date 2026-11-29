@@ -68,7 +68,6 @@ import java.util.Timer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.InflaterOutputStream
-import javax.net.ssl.X509TrustManager
 import kotlin.concurrent.scheduleAtFixedRate
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -78,7 +77,6 @@ class ChatViewModel(
     private val graphQLRepository: GraphQLRepository,
     private val helixRepository: HelixRepository,
     private val playerRepository: PlayerRepository,
-    private val trustManager: Lazy<X509TrustManager>,
     private val json: Json,
 ) : ViewModel() {
 
@@ -1030,27 +1028,26 @@ class ChatViewModel(
         val useApiChatMessages = applicationContext.prefs().getBoolean(C.DEBUG_API_CHAT_MESSAGES, true)
         val showWebSocketDebugInfo = applicationContext.prefs().getBoolean(C.DEBUG_WEBSOCKET_INFO, false)
         if (applicationContext.prefs().getBoolean(C.DEBUG_EVENT_SUB_CHAT, false) && !helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-            eventSub = EventSubWebSocket(trustManager, EventSubListener(helixHeaders, channelLogin, showUserNotice, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
+            eventSub = EventSubWebSocket(EventSubListener(helixHeaders, channelLogin, showUserNotice, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
             chatReadJob = eventSub?.connect(viewModelScope)
         } else {
             val gqlToken = gqlHeaders[C.HEADER_TOKEN]?.removePrefix("OAuth ")
             val helixToken = helixHeaders[C.HEADER_TOKEN]?.removePrefix("Bearer ")
             if (applicationContext.prefs().getBoolean(C.CHAT_USE_WEBSOCKET, true)) {
-                chatReadWebSocket = ChatReadWebSocket(channelLogin, trustManager, ChatReadListener(channelLogin, nameDisplay, showUserNotice, showClearMsg, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
+                chatReadWebSocket = ChatReadWebSocket(channelLogin, ChatReadListener(channelLogin, nameDisplay, showUserNotice, showClearMsg, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
                 chatReadJob = chatReadWebSocket?.connect(viewModelScope)
                 if (isLoggedIn && (!gqlToken.isNullOrBlank() || !helixHeaders[C.HEADER_TOKEN].isNullOrBlank() && !useApiChatMessages)) {
                     chatWriteWebSocket = ChatWriteWebSocket(
                         userLogin = accountLogin,
                         userToken = gqlToken?.takeIf { it.isNotBlank() } ?: helixToken,
                         channelLogin = channelLogin,
-                        trustManager = trustManager,
                         listener = ChatWriteListener(channelId, showWebSocketDebugInfo)
                     )
                     chatWriteJob = chatWriteWebSocket?.connect(viewModelScope)
                 }
             } else {
                 val useSSL = applicationContext.prefs().getBoolean(C.CHAT_USE_SSL, true)
-                chatReadIRCSocket = ChatReadIRCSocket(useSSL, channelLogin, trustManager, ChatReadListener(channelLogin, nameDisplay, showUserNotice, showClearMsg, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
+                chatReadIRCSocket = ChatReadIRCSocket(useSSL, channelLogin, ChatReadListener(channelLogin, nameDisplay, showUserNotice, showClearMsg, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
                 chatReadJob = viewModelScope.launch(Dispatchers.IO) {
                     chatReadIRCSocket?.start()
                 }
@@ -1060,7 +1057,6 @@ class ChatViewModel(
                         userLogin = accountLogin,
                         userToken = gqlToken?.takeIf { it.isNotBlank() } ?: helixToken,
                         channelLogin = channelLogin,
-                        trustManager = trustManager,
                         listener = ChatWriteListener(channelId, showWebSocketDebugInfo)
                     )
                     chatWriteJob = viewModelScope.launch(Dispatchers.IO) {
@@ -1096,7 +1092,6 @@ class ChatViewModel(
                 showRaids = applicationContext.prefs().getBoolean(C.CHAT_RAIDS_SHOW, true),
                 showPolls = applicationContext.prefs().getBoolean(C.CHAT_POLLS_SHOW, true),
                 showPredictions = applicationContext.prefs().getBoolean(C.CHAT_PREDICTIONS_SHOW, true),
-                trustManager = trustManager,
                 listener = PubSubListener(channelLogin, collectPoints, notifyPoints, showRaids, showPolls, showPredictions, networkLibrary, gqlHeaders, isLoggedIn, accountId, channelId, enableIntegrity, showWebSocketDebugInfo)
             )
             pubSubJob = hermesWebSocket?.connect(viewModelScope)
@@ -1109,7 +1104,6 @@ class ChatViewModel(
             val useWebp = applicationContext.prefs().getBoolean(C.CHAT_USE_WEBP, true)
             stvEventApi = STVEventApiWebSocket(
                 channelId = channelId,
-                trustManager = trustManager,
                 listener = STVEventApiListener(useWebp, showNamePaints, showSTVBadges, showPersonalEmotes, stvLiveUpdates, networkLibrary, isLoggedIn, accountId, channelId, showWebSocketDebugInfo)
             )
             stvEventApiJob = stvEventApi?.connect(viewModelScope)
@@ -1937,55 +1931,53 @@ class ChatViewModel(
     }
 
     fun send(message: CharSequence, replyId: String?, networkLibrary: String?, gqlHeaders: Map<String, String>, helixHeaders: Map<String, String>, accountId: String?, channelId: String?, channelLogin: String?, useApiCommands: Boolean, useApiChatMessages: Boolean, enableIntegrity: Boolean) {
-        if (replyId != null) {
-            sendMessage(message, networkLibrary, gqlHeaders, helixHeaders, accountId, channelId, useApiChatMessages, enableIntegrity, replyId)
-        } else {
-            if (useApiCommands) {
-                if (message.toString().startsWith("/")) {
-                    try {
+        if (useApiCommands) {
+            viewModelScope.launch {
+                try {
+                    if (replyId == null && message.startsWith("/")) {
                         sendCommand(message, networkLibrary, gqlHeaders, helixHeaders, accountId, channelId, channelLogin, useApiChatMessages, enableIntegrity)
+                    } else {
+                        sendMessage(message, networkLibrary, gqlHeaders, helixHeaders, accountId, channelId, useApiChatMessages, enableIntegrity, replyId)
+                    }
+                } catch (e: Exception) {
+
+                }
+            }
+        } else {
+            if (replyId == null && (message == "/dc" || message == "/disconnect")) {
+                disconnect()
+            } else {
+                viewModelScope.launch {
+                    try {
+                        sendMessage(message, networkLibrary, gqlHeaders, helixHeaders, accountId, channelId, useApiChatMessages, enableIntegrity, replyId)
                     } catch (e: Exception) {
 
                     }
-                } else {
-                    sendMessage(message, networkLibrary, gqlHeaders, helixHeaders, accountId, channelId, useApiChatMessages, enableIntegrity)
-                }
-            } else {
-                if (message.toString() == "/dc" || message.toString() == "/disconnect") {
-                    disconnect()
-                } else {
-                    sendMessage(message, networkLibrary, gqlHeaders, helixHeaders, accountId, channelId, useApiChatMessages, enableIntegrity)
                 }
             }
         }
     }
 
-    private fun sendMessage(message: CharSequence, networkLibrary: String?, gqlHeaders: Map<String, String>, helixHeaders: Map<String, String>, accountId: String?, channelId: String?, useApiChatMessages: Boolean, enableIntegrity: Boolean, replyId: String? = null) {
-        try {
-            viewModelScope.launch {
-                if (useApiChatMessages) {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.sendMessage(networkLibrary, gqlHeaders, channelId, message.toString(), replyId).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
-                            }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.sendMessage(networkLibrary, helixHeaders, accountId, channelId, message.toString(), replyId)
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
+    private suspend fun sendMessage(message: CharSequence, networkLibrary: String?, gqlHeaders: Map<String, String>, helixHeaders: Map<String, String>, accountId: String?, channelId: String?, useApiChatMessages: Boolean, enableIntegrity: Boolean, replyId: String? = null) {
+        if (useApiChatMessages) {
+            if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                graphQLRepository.sendMessage(networkLibrary, gqlHeaders, channelId, message.toString(), replyId).also { response ->
+                    if (enableIntegrity) {
+                        response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                            integrity.emit("refresh")
+                            return
+                        }
                     }
-                } else {
-                    chatWriteIRCSocket?.send(message, replyId) ?: chatWriteWebSocket?.send(message, replyId)
-                }
+                }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+            } else {
+                if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    helixRepository.sendMessage(networkLibrary, helixHeaders, accountId, channelId, message.toString(), replyId)
+                } else null
+            }?.let {
+                onMessage(ChatMessage(systemMsg = it))
             }
-        } catch (e: Exception) {
-
+        } else {
+            chatWriteIRCSocket?.send(message, replyId) ?: chatWriteWebSocket?.send(message, replyId)
         }
         val usedEmotes = hashSetOf<RecentEmote>()
         val currentTime = System.currentTimeMillis()
@@ -1995,104 +1987,95 @@ class ChatViewModel(
             }
         }
         if (usedEmotes.isNotEmpty()) {
-            viewModelScope.launch {
-                playerRepository.insertRecentEmotes(usedEmotes)
-            }
+            playerRepository.insertRecentEmotes(usedEmotes)
         }
     }
 
-    private fun sendCommand(message: CharSequence, networkLibrary: String?, gqlHeaders: Map<String, String>, helixHeaders: Map<String, String>, accountId: String?, channelId: String?, channelLogin: String?, useApiChatMessages: Boolean, enableIntegrity: Boolean) {
+    private suspend fun sendCommand(message: CharSequence, networkLibrary: String?, gqlHeaders: Map<String, String>, helixHeaders: Map<String, String>, accountId: String?, channelId: String?, channelLogin: String?, useApiChatMessages: Boolean, enableIntegrity: Boolean) {
         val command = message.toString().substringBefore(" ")
         when {
             command.startsWith("/announce", true) -> {
                 val splits = message.split(" ", limit = 2)
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.sendAnnouncement(networkLibrary, gqlHeaders, channelId, splits[1], splits[0].substringAfter("/announce", "").ifBlank { null }).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val color = splits.getOrNull(0)?.lowercase()?.substringAfter("/announce", "")?.takeIf { it.isNotBlank() }
+                val message = splits.getOrNull(1)?.takeIf { it.isNotBlank() }
+                if (message != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.sendAnnouncement(networkLibrary, gqlHeaders, channelId, message, color).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                helixRepository.sendAnnouncement(networkLibrary, helixHeaders, channelId, accountId, splits[1], splits[0].substringAfter("/announce", "").ifBlank { null })
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            helixRepository.sendAnnouncement(networkLibrary, helixHeaders, channelId, accountId, message, color)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/ban", true) -> {
                 val splits = message.split(" ", limit = 3)
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.banUser(networkLibrary, gqlHeaders, channelId, splits[1],
-                                reason = if (splits.size >= 3) splits[2] else null
-                            ).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                val reason = splits.getOrNull(2)?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.banUser(networkLibrary, gqlHeaders, channelId, targetLogin, reason = reason).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.banUser(networkLibrary, helixHeaders, channelId, accountId, targetId,
-                                    reason = if (splits.size >= 3) splits[2] else null
-                                )
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.banUser(networkLibrary, helixHeaders, channelId, accountId, targetId, reason = reason)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/unban", true) -> {
                 val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.unbanUser(networkLibrary, gqlHeaders, channelId, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.unbanUser(networkLibrary, gqlHeaders, channelId, targetLogin).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.unbanUser(networkLibrary, helixHeaders, channelId, accountId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.unbanUser(networkLibrary, helixHeaders, channelId, accountId, targetId)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/clear", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                    viewModelScope.launch {
-                        helixRepository.deleteMessages(networkLibrary, helixHeaders, channelId, accountId)?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                    helixRepository.deleteMessages(networkLibrary, helixHeaders, channelId, accountId)?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 } else {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
@@ -2102,39 +2085,37 @@ class ChatViewModel(
             }
             command.equals("/color", true) -> {
                 val splits = message.split(" ")
-                viewModelScope.launch {
-                    if (splits.size >= 2) {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.updateChatColor(networkLibrary, gqlHeaders, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val color = splits.getOrNull(1)?.takeIf { it.isNotBlank() }
+                if (color != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.updateChatColor(networkLibrary, gqlHeaders, color).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                helixRepository.updateChatColor(networkLibrary, helixHeaders, accountId, splits[1])
-                            } else null
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
                     } else {
                         if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.getChatColor(networkLibrary, helixHeaders, accountId)
+                            helixRepository.updateChatColor(networkLibrary, helixHeaders, accountId, color)
                         } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
                     }
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.getChatColor(networkLibrary, helixHeaders, accountId)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/commercial", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
                     val splits = message.split(" ")
-                    if (splits.size >= 2) {
-                        viewModelScope.launch {
-                            helixRepository.startCommercial(networkLibrary, helixHeaders, channelId, splits[1])?.let {
-                                onMessage(ChatMessage(systemMsg = it))
-                            }
+                    val length = splits.getOrNull(1)?.takeIf { it.isNotBlank() }
+                    if (length != null) {
+                        helixRepository.startCommercial(networkLibrary, helixHeaders, channelId, length)?.let {
+                            onMessage(ChatMessage(systemMsg = it))
                         }
                     }
                 } else {
@@ -2146,11 +2127,10 @@ class ChatViewModel(
             command.equals("/delete", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
                     val splits = message.split(" ")
-                    if (splits.size >= 2) {
-                        viewModelScope.launch {
-                            helixRepository.deleteMessages(networkLibrary, helixHeaders, channelId, accountId, splits[1])?.let {
-                                onMessage(ChatMessage(systemMsg = it))
-                            }
+                    val messageId = splits.getOrNull(1)?.takeIf { it.isNotBlank() }
+                    if (messageId != null) {
+                        helixRepository.deleteMessages(networkLibrary, helixHeaders, channelId, accountId, messageId)?.let {
+                            onMessage(ChatMessage(systemMsg = it))
                         }
                     }
                 } else {
@@ -2161,296 +2141,278 @@ class ChatViewModel(
             }
             command.equals("/disconnect", true) -> disconnect()
             command.equals("/emoteonly", true) -> {
-                viewModelScope.launch {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.updateChatSettings(networkLibrary, gqlHeaders, channelId, emote = true).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.updateChatSettings(networkLibrary, gqlHeaders, channelId, emote = true).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
                             }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, emote = true)
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
-                    }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, emote = true)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/emoteonlyoff", true) -> {
-                viewModelScope.launch {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.updateChatSettings(networkLibrary, gqlHeaders, channelId, emote = false).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.updateChatSettings(networkLibrary, gqlHeaders, channelId, emote = false).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
                             }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, emote = false)
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
-                    }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, emote = false)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/followers", true) -> {
                 val splits = message.split(" ")
-                val duration = if (splits.size >= 2) splits[1].toIntOrNull() else null
-                viewModelScope.launch {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.setFollowersOnlyMode(networkLibrary, gqlHeaders, channelId, duration ?: 0).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
+                val duration = splits.getOrNull(1)?.takeIf { it.isNotBlank() }?.toIntOrNull()
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.setFollowersOnlyMode(networkLibrary, gqlHeaders, channelId, duration ?: 0).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
                             }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId,
-                                followers = true,
-                                followersDuration = duration
-                            )
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
-                    }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId,
+                            followers = true,
+                            followersDuration = duration
+                        )
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/followersoff", true) -> {
-                viewModelScope.launch {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.setFollowersOnlyMode(networkLibrary, gqlHeaders, channelId, -1).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.setFollowersOnlyMode(networkLibrary, gqlHeaders, channelId, -1).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
                             }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, followers = false)
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
-                    }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, followers = false)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/marker", true) -> {
                 val splits = message.split(" ", limit = 2)
-                viewModelScope.launch {
+                val description = splits.getOrNull(1)?.takeIf { it.isNotBlank() }
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.createStreamMarker(networkLibrary, gqlHeaders, channelLogin).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
+                            }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.createStreamMarker(networkLibrary, helixHeaders, channelId, description)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
+                }
+            }
+            command.equals("/mod", true) -> {
+                val splits = message.split(" ")
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.createStreamMarker(networkLibrary, gqlHeaders, channelLogin).also { response ->
+                        graphQLRepository.addModerator(networkLibrary, gqlHeaders, channelId, targetLogin).also { response ->
                             if (enableIntegrity) {
                                 response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
                                     integrity.emit("refresh")
-                                    return@launch
+                                    return
                                 }
                             }
                         }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
                     } else {
                         if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.createStreamMarker(networkLibrary, helixHeaders, channelId, if (splits.size >= 2) splits[1] else null)
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.addModerator(networkLibrary, helixHeaders, channelId, targetId)
                         } else null
                     }?.let {
                         onMessage(ChatMessage(systemMsg = it))
-                    }
-                }
-            }
-            command.equals("/mod", true) -> {
-                val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.addModerator(networkLibrary, gqlHeaders, channelId, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
-                                }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.addModerator(networkLibrary, helixHeaders, channelId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
                     }
                 }
             }
             command.equals("/unmod", true) -> {
                 val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.removeModerator(networkLibrary, gqlHeaders, channelId, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
-                                }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.removeModerator(networkLibrary, helixHeaders, channelId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
-                    }
-                }
-            }
-            command.equals("/mods", true) -> {
-                viewModelScope.launch {
-                    graphQLRepository.getModerators(networkLibrary, gqlHeaders, channelLogin).also { response ->
-                        if (enableIntegrity) {
-                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                integrity.emit("refresh")
-                                return@launch
-                            }
-                        }
-                    }.let {
-                        onMessage(ChatMessage(systemMsg = it.data?.user?.mods?.edges?.map { it.node.login }?.toString() ?: it.toString()))
-                    }
-                }
-            }
-            command.equals("/raid", true) -> {
-                val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            val targetId = try {
-                                graphQLRepository.loadQueryUser(networkLibrary, gqlHeaders, login = splits[1]).also { response ->
-                                    if (enableIntegrity) {
-                                        response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                            integrity.emit("refresh")
-                                            return@launch
-                                        }
-                                    }
-                                }.data!!.user?.id
-                            } catch (e: Exception) {
-                                helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                            }
-                            graphQLRepository.startRaid(networkLibrary, gqlHeaders, channelId, targetId).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
-                                }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.startRaid(networkLibrary, helixHeaders, channelId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
-                    }
-                }
-            }
-            command.equals("/unraid", true) -> {
-                viewModelScope.launch {
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.cancelRaid(networkLibrary, gqlHeaders, channelId).also { response ->
+                        graphQLRepository.removeModerator(networkLibrary, gqlHeaders, channelId, targetLogin).also { response ->
                             if (enableIntegrity) {
                                 response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
                                     integrity.emit("refresh")
-                                    return@launch
+                                    return
                                 }
                             }
                         }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
                     } else {
                         if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.cancelRaid(networkLibrary, helixHeaders, channelId)
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.removeModerator(networkLibrary, helixHeaders, channelId, targetId)
                         } else null
                     }?.let {
                         onMessage(ChatMessage(systemMsg = it))
                     }
+                }
+            }
+            command.equals("/mods", true) -> {
+                graphQLRepository.getModerators(networkLibrary, gqlHeaders, channelLogin).also { response ->
+                    if (enableIntegrity) {
+                        response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                            integrity.emit("refresh")
+                            return
+                        }
+                    }
+                }.let {
+                    onMessage(ChatMessage(systemMsg = it.data?.user?.mods?.edges?.map { it.node.login }?.toString() ?: it.toString()))
+                }
+            }
+            command.equals("/raid", true) -> {
+                val splits = message.split(" ")
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        val targetId = try {
+                            graphQLRepository.loadQueryUser(networkLibrary, gqlHeaders, login = targetLogin).also { response ->
+                                if (enableIntegrity) {
+                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                        integrity.emit("refresh")
+                                        return
+                                    }
+                                }
+                            }.data!!.user?.id
+                        } catch (e: Exception) {
+                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                                helixRepository.getUsers(
+                                    networkLibrary = networkLibrary,
+                                    headers = helixHeaders,
+                                    logins = listOf(targetLogin)
+                                ).data.firstOrNull()?.id
+                            } else null
+                        }
+                        if (targetId != null) {
+                            graphQLRepository.startRaid(networkLibrary, gqlHeaders, channelId, targetId).also { response ->
+                                if (enableIntegrity) {
+                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                        integrity.emit("refresh")
+                                        return
+                                    }
+                                }
+                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                        } else null
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.startRaid(networkLibrary, helixHeaders, channelId, targetId)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
+                    }
+                }
+            }
+            command.equals("/unraid", true) -> {
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.cancelRaid(networkLibrary, gqlHeaders, channelId).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
+                            }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.cancelRaid(networkLibrary, helixHeaders, channelId)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/slow", true) -> {
                 val splits = message.split(" ")
                 val duration = if (splits.size >= 2) splits[1].toIntOrNull() else null
-                viewModelScope.launch {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.setSlowMode(networkLibrary, gqlHeaders, channelId, duration ?: 30).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.setSlowMode(networkLibrary, gqlHeaders, channelId, duration ?: 30).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
                             }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId,
-                                slow = true,
-                                slowDuration = duration
-                            )
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
-                    }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId,
+                            slow = true,
+                            slowDuration = duration
+                        )
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/slowoff", true) -> {
-                viewModelScope.launch {
-                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                        graphQLRepository.setSlowMode(networkLibrary, gqlHeaders, channelId, 0).also { response ->
-                            if (enableIntegrity) {
-                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                    integrity.emit("refresh")
-                                    return@launch
-                                }
+                if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                    graphQLRepository.setSlowMode(networkLibrary, gqlHeaders, channelId, 0).also { response ->
+                        if (enableIntegrity) {
+                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                integrity.emit("refresh")
+                                return
                             }
-                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                    } else {
-                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, slow = false)
-                        } else null
-                    }?.let {
-                        onMessage(ChatMessage(systemMsg = it))
-                    }
+                        }
+                    }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                } else {
+                    if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, slow = false)
+                    } else null
+                }?.let {
+                    onMessage(ChatMessage(systemMsg = it))
                 }
             }
             command.equals("/subscribers", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                    viewModelScope.launch {
-                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, subs = true)?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                    helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, subs = true)?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 } else {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
@@ -2460,10 +2422,8 @@ class ChatViewModel(
             }
             command.equals("/subscribersoff", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                    viewModelScope.launch {
-                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, subs = false)?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                    helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, subs = false)?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 } else {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
@@ -2473,72 +2433,75 @@ class ChatViewModel(
             }
             command.equals("/timeout", true) -> {
                 val splits = message.split(" ", limit = 4)
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.banUser(networkLibrary, gqlHeaders, channelId, splits[1],
-                                duration = if (splits.size >= 3) splits[2] else "10m",
-                                reason = if (splits.size >= 4) splits[3] else null
-                            ).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                val duration = splits.getOrNull(2)?.takeIf { it.isNotBlank() }
+                val reason = splits.getOrNull(3)?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.banUser(networkLibrary, gqlHeaders, channelId, targetLogin, duration ?: "10m", reason).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
+                                }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            val durationSeconds = duration?.lastOrNull()?.takeIf { it.isLetter() }?.let { char ->
+                                duration.substringBefore(char).toIntOrNull()?.let { input ->
+                                    when (char.lowercaseChar()) {
+                                        's' -> input
+                                        'm' -> input * 60
+                                        'h' -> input * 3600
+                                        'd' -> input * 86400
+                                        else -> null
                                     }
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.banUser(networkLibrary, helixHeaders, channelId, accountId, targetId,
-                                    duration = if (splits.size >= 3) splits[2] else "600",
-                                    reason = if (splits.size >= 4) splits[3] else null
-                                )
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                            helixRepository.banUser(networkLibrary, helixHeaders, channelId, accountId, targetId, durationSeconds ?: 600, reason)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/untimeout", true) -> {
                 val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.unbanUser(networkLibrary, gqlHeaders, channelId, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.unbanUser(networkLibrary, gqlHeaders, channelId, targetLogin).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.unbanUser(networkLibrary, helixHeaders, channelId, accountId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.unbanUser(networkLibrary, helixHeaders, channelId, accountId, targetId)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/uniquechat", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                    viewModelScope.launch {
-                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, unique = true)?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                    helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, unique = true)?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 } else {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
@@ -2548,10 +2511,8 @@ class ChatViewModel(
             }
             command.equals("/uniquechatoff", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                    viewModelScope.launch {
-                        helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, unique = false)?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                    helixRepository.updateChatSettings(networkLibrary, helixHeaders, channelId, accountId, unique = false)?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 } else {
                     if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
@@ -2561,87 +2522,83 @@ class ChatViewModel(
             }
             command.equals("/vip", true) -> {
                 val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.addVip(networkLibrary, gqlHeaders, channelId, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.addVip(networkLibrary, gqlHeaders, channelId, targetLogin).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.addVip(networkLibrary, helixHeaders, channelId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.addVip(networkLibrary, helixHeaders, channelId, targetId)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/unvip", true) -> {
                 val splits = message.split(" ")
-                if (splits.size >= 2) {
-                    viewModelScope.launch {
-                        if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                            graphQLRepository.removeVip(networkLibrary, gqlHeaders, channelId, splits[1]).also { response ->
-                                if (enableIntegrity) {
-                                    response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                        integrity.emit("refresh")
-                                        return@launch
-                                    }
+                val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                if (targetLogin != null) {
+                    if (!gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                        graphQLRepository.removeVip(networkLibrary, gqlHeaders, channelId, targetLogin).also { response ->
+                            if (enableIntegrity) {
+                                response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                                    integrity.emit("refresh")
+                                    return
                                 }
-                            }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
-                        } else {
-                            if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
-                                val targetId = helixRepository.getUsers(
-                                    networkLibrary = networkLibrary,
-                                    headers = helixHeaders,
-                                    logins = listOf(splits[1])
-                                ).data.firstOrNull()?.id
-                                helixRepository.removeVip(networkLibrary, helixHeaders, channelId, targetId)
-                            } else null
-                        }?.let {
-                            onMessage(ChatMessage(systemMsg = it))
-                        }
+                            }
+                        }.takeIf { !it.errors.isNullOrEmpty() }?.toString()
+                    } else {
+                        if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
+                            val targetId = helixRepository.getUsers(
+                                networkLibrary = networkLibrary,
+                                headers = helixHeaders,
+                                logins = listOf(targetLogin)
+                            ).data.firstOrNull()?.id
+                            helixRepository.removeVip(networkLibrary, helixHeaders, channelId, targetId)
+                        } else null
+                    }?.let {
+                        onMessage(ChatMessage(systemMsg = it))
                     }
                 }
             }
             command.equals("/vips", true) -> {
-                viewModelScope.launch {
-                    graphQLRepository.getVips(networkLibrary, gqlHeaders, channelLogin).also { response ->
-                        if (enableIntegrity) {
-                            response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
-                                integrity.emit("refresh")
-                                return@launch
-                            }
+                graphQLRepository.getVips(networkLibrary, gqlHeaders, channelLogin).also { response ->
+                    if (enableIntegrity) {
+                        response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
+                            integrity.emit("refresh")
+                            return
                         }
-                    }.let {
-                        onMessage(ChatMessage(systemMsg = it.data?.user?.vips?.edges?.map { it.node.login }?.toString() ?: it.toString()))
                     }
+                }.let {
+                    onMessage(ChatMessage(systemMsg = it.data?.user?.vips?.edges?.map { it.node.login }?.toString() ?: it.toString()))
                 }
             }
             command.equals("/w", true) -> {
                 if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
                     val splits = message.split(" ", limit = 3)
-                    if (splits.size >= 3) {
-                        viewModelScope.launch {
-                            val targetId = helixRepository.getUsers(
-                                networkLibrary = networkLibrary,
-                                headers = helixHeaders,
-                                logins = listOf(splits[1])
-                            ).data.firstOrNull()?.id
-                            helixRepository.sendWhisper(networkLibrary, helixHeaders, accountId, targetId, splits[2])?.let {
-                                onMessage(ChatMessage(systemMsg = it))
-                            }
+                    val targetLogin = splits.getOrNull(1)?.removePrefix("@")?.takeIf { it.isNotBlank() }
+                    val message = splits.getOrNull(2)?.takeIf { it.isNotBlank() }
+                    if (targetLogin != null && message != null) {
+                        val targetId = helixRepository.getUsers(
+                            networkLibrary = networkLibrary,
+                            headers = helixHeaders,
+                            logins = listOf(targetLogin)
+                        ).data.firstOrNull()?.id
+                        helixRepository.sendWhisper(networkLibrary, helixHeaders, accountId, targetId, message)?.let {
+                            onMessage(ChatMessage(systemMsg = it))
                         }
                     }
                 }
@@ -3193,7 +3150,7 @@ class ChatViewModel(
             initializer {
                 val application = (this[APPLICATION_KEY] as XtraApp)
                 val xtraModule = application.xtraModule
-                ChatViewModel(application.applicationContext, xtraModule.graphQLRepository, xtraModule.helixRepository, xtraModule.playerRepository, xtraModule.trustManager, xtraModule.json)
+                ChatViewModel(application.applicationContext, xtraModule.graphQLRepository, xtraModule.helixRepository, xtraModule.playerRepository, xtraModule.json)
             }
         }
     }

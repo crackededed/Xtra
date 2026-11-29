@@ -164,8 +164,21 @@ class SettingsActivity : AppCompatActivity() {
         val itemTouchHelper = ItemTouchHelper(
             object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
                 override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                    Collections.swap(list, viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
-                    listAdapter.notifyItemMoved(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+                    val fromPosition = viewHolder.bindingAdapterPosition
+                    val toPosition = target.bindingAdapterPosition
+                    if (fromPosition < toPosition) {
+                        for (from in fromPosition until toPosition) {
+                            val to = from + 1
+                            Collections.swap(list, from, to)
+                            listAdapter.notifyItemMoved(from, to)
+                        }
+                    } else {
+                        for (to in (toPosition until fromPosition).reversed()) {
+                            val from = to + 1
+                            Collections.swap(list, from, to)
+                            listAdapter.notifyItemMoved(from, to)
+                        }
+                    }
                     return true
                 }
 
@@ -1214,6 +1227,11 @@ class SettingsActivity : AppCompatActivity() {
     class PlaybackSettingsFragment : MaterialPreferenceFragment() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.playback_preferences, rootKey)
+            findPreference<Preference>("video_swap_settings")?.setOnPreferenceClickListener {
+                requireActivity().findViewById<AppBarLayout>(R.id.appBar)?.setExpanded(true)
+                findNavController().navigate(SettingsNavGraphDirections.actionGlobalVideoSwapSettingsFragment())
+                true
+            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

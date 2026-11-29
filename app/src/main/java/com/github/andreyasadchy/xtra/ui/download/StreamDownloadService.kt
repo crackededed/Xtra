@@ -203,8 +203,7 @@ class StreamDownloadService : LifecycleService() {
         val endWait = (prefs().getString(C.DOWNLOAD_STREAM_END_WAIT, "15")?.toLongOrNull())?.times(60000L)
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(this@StreamDownloadService, prefs().getBoolean(C.TOKEN_INCLUDE_TOKEN_STREAM, true))
-        val randomDeviceId = prefs().getBoolean(C.TOKEN_RANDOM_DEVICE_ID, true)
-        val xDeviceId = prefs().getString(C.TOKEN_X_DEVICE_ID, "twitch-web-wall-mason")
+        val platform = prefs().getString(C.TOKEN_PLATFORM, "web")
         val playerType = prefs().getString(C.TOKEN_PLAYER_TYPE, "site")
         val supportedCodecs = prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264")
         val useCustomProxy = prefs().getBoolean(C.PLAYER_USE_CUSTOM_PROXY, true)
@@ -228,7 +227,7 @@ class StreamDownloadService : LifecycleService() {
         val quality = offlineVideo.quality
         var startTime = System.currentTimeMillis()
         var endTime = startWait?.let { System.currentTimeMillis() + it }
-        var playlistUrl = xtraModule.playerRepository.loadStreamPlaylistUrl(this@StreamDownloadService, networkLibrary, gqlHeaders, channelLogin, randomDeviceId, xDeviceId, playerType, supportedCodecs, false, null, null, null, null, false)
+        var playlistUrl = xtraModule.playerRepository.loadStreamPlaylistUrl(this@StreamDownloadService, networkLibrary, gqlHeaders, channelLogin, platform, playerType, supportedCodecs, false, null, null, null, null, null, false)
         while (true) {
             val playlist = when {
                 networkLibrary == C.HTTP_ENGINE && xtraModule.httpEngine.value != null -> @SuppressLint("NewApi") {
@@ -286,7 +285,9 @@ class StreamDownloadService : LifecycleService() {
                                     val source = uri.getQueryParameter("allow_source") == null
                                     val audio = uri.getQueryParameter("allow_audio_only") == null
                                     val lowLatency = uri.getQueryParameter("fast_bread") == null
-                                    if (source || audio || lowLatency) {
+                                    val unavailable = uri.getQueryParameter("include_unavailable") == null
+                                    val codecs = !supportedCodecs.isNullOrBlank() && uri.getQueryParameter("supported_codecs") == null
+                                    if (source || audio || lowLatency || unavailable || codecs) {
                                         uri.buildUpon().apply {
                                             if (source) {
                                                 appendQueryParameter("allow_source", "true")
@@ -296,6 +297,12 @@ class StreamDownloadService : LifecycleService() {
                                             }
                                             if (lowLatency) {
                                                 appendQueryParameter("fast_bread", "true")
+                                            }
+                                            if (unavailable) {
+                                                appendQueryParameter("include_unavailable", "true")
+                                            }
+                                            if (codecs) {
+                                                appendQueryParameter("supported_codecs", supportedCodecs)
                                             }
                                         }.build()
                                     } else uri
@@ -307,7 +314,8 @@ class StreamDownloadService : LifecycleService() {
                 val qualities = if (proxyUrl != null) {
                     var result: List<VideoQuality>
                     while (true) {
-                        val newPlaylist = loadPlaylist(proxyUrl!!, networkLibrary, false, null, null, null, null)
+                        val proxyTimeout = prefs().getString(C.PROXY_TIMEOUT, "3000")?.toIntOrNull() ?: 3000
+                        val newPlaylist = loadPlaylist(proxyUrl!!, networkLibrary, false, null, null, null, null, proxyTimeout)
                         if (!newPlaylist.isNullOrBlank()) {
                             result = getQualities(newPlaylist).ifEmpty { getQualities(playlist) }
                             break
@@ -320,7 +328,9 @@ class StreamDownloadService : LifecycleService() {
                                             val source = uri.getQueryParameter("allow_source") == null
                                             val audio = uri.getQueryParameter("allow_audio_only") == null
                                             val lowLatency = uri.getQueryParameter("fast_bread") == null
-                                            if (source || audio || lowLatency) {
+                                            val unavailable = uri.getQueryParameter("include_unavailable") == null
+                                            val codecs = !supportedCodecs.isNullOrBlank() && uri.getQueryParameter("supported_codecs") == null
+                                            if (source || audio || lowLatency || unavailable || codecs) {
                                                 uri.buildUpon().apply {
                                                     if (source) {
                                                         appendQueryParameter("allow_source", "true")
@@ -330,6 +340,12 @@ class StreamDownloadService : LifecycleService() {
                                                     }
                                                     if (lowLatency) {
                                                         appendQueryParameter("fast_bread", "true")
+                                                    }
+                                                    if (unavailable) {
+                                                        appendQueryParameter("include_unavailable", "true")
+                                                    }
+                                                    if (codecs) {
+                                                        appendQueryParameter("supported_codecs", supportedCodecs)
                                                     }
                                                 }.build()
                                             } else uri
@@ -348,6 +364,7 @@ class StreamDownloadService : LifecycleService() {
                     var streamProxy = if (useStreamProxy) {
                         streamProxyList?.getOrNull(currentStreamProxy)
                     } else null
+                    val proxyTimeout = prefs().getString(C.PROXY_TIMEOUT, "3000")?.toIntOrNull() ?: 3000
                     if (streamProxy != null) {
                         val proxyHost = streamProxy.host
                         val proxyPort = streamProxy.port
@@ -357,7 +374,7 @@ class StreamDownloadService : LifecycleService() {
                             var result: String
                             while (true) {
                                 val newPlaylistUrl = try {
-                                    xtraModule.playerRepository.loadStreamPlaylistUrl(this@StreamDownloadService, networkLibrary, gqlHeaders, channelLogin, randomDeviceId, xDeviceId, playerType, supportedCodecs, true, proxyHost, proxyPort, proxyUser, proxyPassword, false)
+                                    xtraModule.playerRepository.loadStreamPlaylistUrl(this@StreamDownloadService, networkLibrary, gqlHeaders, channelLogin, platform, playerType, supportedCodecs, true, proxyHost, proxyPort, proxyUser, proxyPassword, proxyTimeout, false)
                                 } catch (e: Exception) {
                                     null
                                 }
@@ -381,7 +398,7 @@ class StreamDownloadService : LifecycleService() {
                             if (streamProxy.proxyMultivariantPlaylist) {
                                 var result: List<VideoQuality>
                                 while (true) {
-                                    val newPlaylist = loadPlaylist(playlistUrl, networkLibrary, true, proxyHost, proxyPort, proxyUser, proxyPassword)
+                                    val newPlaylist = loadPlaylist(playlistUrl, networkLibrary, true, proxyHost, proxyPort, proxyUser, proxyPassword, proxyTimeout)
                                     if (!newPlaylist.isNullOrBlank()) {
                                         result = getQualities(newPlaylist).ifEmpty { getQualities(playlist) }
                                         break
@@ -396,7 +413,7 @@ class StreamDownloadService : LifecycleService() {
                                 }
                                 result
                             } else {
-                                val newPlaylist = loadPlaylist(playlistUrl, networkLibrary, false, null, null, null, null)
+                                val newPlaylist = loadPlaylist(playlistUrl, networkLibrary, false, null, null, null, null, null)
                                 if (!newPlaylist.isNullOrBlank()) {
                                     getQualities(newPlaylist).ifEmpty { getQualities(playlist) }
                                 } else {
@@ -530,7 +547,7 @@ class StreamDownloadService : LifecycleService() {
                     }
                     endTime = endWait?.let { System.currentTimeMillis() + it }
                     if (continueDownloading) {
-                        playlistUrl = xtraModule.playerRepository.loadStreamPlaylistUrl(this@StreamDownloadService, networkLibrary, gqlHeaders, channelLogin, randomDeviceId, xDeviceId, playerType, supportedCodecs, false, null, null, null, null, false)
+                        playlistUrl = xtraModule.playerRepository.loadStreamPlaylistUrl(this@StreamDownloadService, networkLibrary, gqlHeaders, channelLogin, platform, playerType, supportedCodecs, false, null, null, null, null, null, false)
                     }
                 }
             }
@@ -547,7 +564,7 @@ class StreamDownloadService : LifecycleService() {
         }
     }
 
-    private suspend fun loadPlaylist(playlistUrl: String, networkLibrary: String?, useProxy: Boolean, proxyHost: String?, proxyPort: Int?, proxyUser: String?, proxyPassword: String?): String? = withContext(Dispatchers.IO) {
+    private suspend fun loadPlaylist(playlistUrl: String, networkLibrary: String?, useProxy: Boolean, proxyHost: String?, proxyPort: Int?, proxyUser: String?, proxyPassword: String?, proxyTimeout: Int?): String? = withContext(Dispatchers.IO) {
         val useProxy = useProxy && !proxyHost.isNullOrBlank() && proxyPort != null
         try {
             when {
@@ -586,7 +603,7 @@ class StreamDownloadService : LifecycleService() {
                     }
                     if (httpEngine != null) {
                         val response = suspendCancellableCoroutine { continuation ->
-                            val timeout = NetworkUtils.HttpEngineTimeout(CRONET_TIMEOUT)
+                            val timeout = NetworkUtils.HttpEngineTimeout(proxyTimeout?.toLong() ?: CRONET_TIMEOUT)
                             val request = httpEngine.newUrlRequestBuilder(
                                 playlistUrl,
                                 xtraModule.cronetExecutor.value,
@@ -604,6 +621,12 @@ class StreamDownloadService : LifecycleService() {
                         } else null
                     } else {
                         okHttpClient.value.newBuilder().apply {
+                            if (proxyTimeout != null) {
+                                val proxyTimeout = proxyTimeout.toLong()
+                                connectTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                writeTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                readTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                            }
                             proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort!!)))
                             if (!proxyUser.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                                 proxyAuthenticator { _, response ->
@@ -659,7 +682,7 @@ class StreamDownloadService : LifecycleService() {
                     }
                     if (cronetEngine != null) {
                         val response = suspendCancellableCoroutine { continuation ->
-                            val timeout = NetworkUtils.CronetTimeout(CRONET_TIMEOUT)
+                            val timeout = NetworkUtils.CronetTimeout(proxyTimeout?.toLong() ?: CRONET_TIMEOUT)
                             val request = cronetEngine.newUrlRequestBuilder(
                                 playlistUrl,
                                 NetworkUtils.ByteArrayCronetCallback(continuation, timeout),
@@ -677,6 +700,12 @@ class StreamDownloadService : LifecycleService() {
                         } else null
                     } else {
                         okHttpClient.value.newBuilder().apply {
+                            if (proxyTimeout != null) {
+                                val proxyTimeout = proxyTimeout.toLong()
+                                connectTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                writeTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                readTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                            }
                             proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort!!)))
                             if (!proxyUser.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                                 proxyAuthenticator { _, response ->
@@ -693,6 +722,12 @@ class StreamDownloadService : LifecycleService() {
                 else -> {
                     val okHttpClient = if (useProxy) {
                         okHttpClient.value.newBuilder().apply {
+                            if (proxyTimeout != null) {
+                                val proxyTimeout = proxyTimeout.toLong()
+                                connectTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                writeTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                readTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                            }
                             proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort)))
                             if (!proxyUser.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                                 proxyAuthenticator { _, response ->
@@ -716,23 +751,23 @@ class StreamDownloadService : LifecycleService() {
     }
 
     private suspend fun getQualities(playlist: String): List<VideoQuality> = withContext(Dispatchers.IO) {
-        val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-        val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-        val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toMutableList()
-        val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toMutableList()
-        val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-        val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toMutableList()
+        val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+        val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+        val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toList()
+        val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toList()
+        val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+        val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toList()
         val list = stableVariantIds.mapIndexedNotNull { index, variantId ->
             urls.getOrNull(index)?.let { url ->
-                VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                if (!variantId.endsWith("-portrait")) {
+                    VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                } else null
             }
         }
         list
-            .sortedWith(
-                compareByDescending<VideoQuality> { it.bitrate }
-                    .thenByDescending { it.frameRate }
-                    .thenByDescending { it.resolution }
-            )
+            .sortedByDescending { it.bitrate }
+            .sortedByDescending { it.frameRate }
+            .sortedByDescending { it.resolution }
             .toMutableList().apply {
                 find { it.name.equals("source", true) }?.let { source ->
                     remove(source)
@@ -971,7 +1006,7 @@ class StreamDownloadService : LifecycleService() {
                                 it.write(response.body)
                             }
                             downloadProgress.bytes += response.body.size
-                            downloadProgress.lastSegmentUrl += lastUrl
+                            downloadProgress.lastSegmentUrl = lastUrl
                         }
                     }
                     networkLibrary == C.CRONET && xtraModule.cronetEngine.value != null -> {
@@ -1003,7 +1038,7 @@ class StreamDownloadService : LifecycleService() {
                                 it.write(response.body)
                             }
                             downloadProgress.bytes += response.body.size
-                            downloadProgress.lastSegmentUrl += lastUrl
+                            downloadProgress.lastSegmentUrl = lastUrl
                         }
                     }
                     else -> {
@@ -1023,7 +1058,7 @@ class StreamDownloadService : LifecycleService() {
                                         inputStream.copyTo(outputStream)
                                     }
                                     downloadProgress.bytes += response.body.contentLength()
-                                    downloadProgress.lastSegmentUrl += lastUrl
+                                    downloadProgress.lastSegmentUrl = lastUrl
                                 }
                             }
                         }
@@ -1146,7 +1181,7 @@ class StreamDownloadService : LifecycleService() {
                                         it.write(response.body)
                                     }
                                     downloadProgress.bytes += response.body.size
-                                    downloadProgress.lastSegmentUrl += lastUrl
+                                    downloadProgress.lastSegmentUrl = lastUrl
                                 }
                             }
                             networkLibrary == C.CRONET && xtraModule.cronetEngine.value != null -> {
@@ -1178,7 +1213,7 @@ class StreamDownloadService : LifecycleService() {
                                         it.write(response.body)
                                     }
                                     downloadProgress.bytes += response.body.size
-                                    downloadProgress.lastSegmentUrl += lastUrl
+                                    downloadProgress.lastSegmentUrl = lastUrl
                                 }
                             }
                             else -> {
@@ -1198,7 +1233,7 @@ class StreamDownloadService : LifecycleService() {
                                                 inputStream.copyTo(outputStream)
                                             }
                                             downloadProgress.bytes += response.body.contentLength()
-                                            downloadProgress.lastSegmentUrl += lastUrl
+                                            downloadProgress.lastSegmentUrl = lastUrl
                                         }
                                     }
                                 }
@@ -1683,7 +1718,6 @@ class StreamDownloadService : LifecycleService() {
         downloadProgress.chatBytes = position
         downloadJob.chatReadWebSocket = ChatReadWebSocket(
             channelLogin = channelLogin,
-            trustManager = xtraModule.trustManager,
             listener = object : ChatReadWebSocket.Listener {
                 override suspend fun onChatMessage(message: ChatUtils.IRCMessage, userNotice: Boolean) {
                     saveMessage(offlineVideo, downloadProgress, message, isShared, fileUri, downloadEmotes, networkLibrary, emoteQuality, savedTwitchEmotes, savedBadges, savedEmotes, globalBadgeList, channelBadgeList, cheerEmoteList, emoteList)

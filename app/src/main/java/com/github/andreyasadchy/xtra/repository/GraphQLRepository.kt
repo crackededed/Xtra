@@ -726,7 +726,7 @@ class GraphQLRepository(
         sendQuery(networkLibrary, headers, query)
     }
 
-    fun getPlaybackAccessTokenRequestBody(login: String?, vodId: String?, playerType: String?): String {
+    fun getPlaybackAccessTokenRequestBody(login: String?, vodId: String?, platform: String?, playerType: String?): String {
         return buildJsonObject {
             putJsonObject("extensions") {
                 putJsonObject("persistedQuery") {
@@ -740,22 +740,22 @@ class GraphQLRepository(
                 put("login", login ?: "")
                 put("isVod", !vodId.isNullOrBlank())
                 put("vodID", vodId ?: "")
-                put("platform", "web")
                 put("playerType", playerType)
+                put("platform", platform)
             }
         }.toString()
     }
 
-    suspend fun loadPlaybackAccessToken(networkLibrary: String?, headers: Map<String, String>, login: String? = null, vodId: String? = null, playerType: String?): PlaybackAccessTokenResponse = withContext(Dispatchers.IO) {
-        val body = getPlaybackAccessTokenRequestBody(login, vodId, playerType)
+    suspend fun loadPlaybackAccessToken(networkLibrary: String?, headers: Map<String, String>, login: String? = null, vodId: String? = null, platform: String?, playerType: String?): PlaybackAccessTokenResponse = withContext(Dispatchers.IO) {
+        val body = getPlaybackAccessTokenRequestBody(login, vodId, platform, playerType)
         json.decodeFromString<PlaybackAccessTokenResponse>(sendPersistedQuery(networkLibrary, headers, body))
     }
 
-    suspend fun loadClipUrls(networkLibrary: String?, headers: Map<String, String>, slug: String?): ClipUrlsResponse = withContext(Dispatchers.IO) {
+    suspend fun loadClipUrls(networkLibrary: String?, headers: Map<String, String>, slug: String?, supportedCodecs: List<String>): ClipUrlsResponse = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonObject("extensions") {
                 putJsonObject("persistedQuery") {
-                    put("sha256Hash", "993d9a5131f15a37bd16f32342c44ed1e0b1a9b968c6afdb662d2cddd595f6c5")
+                    put("sha256Hash", "c5ca7c4143e42f257b91b97b37fbb19206460f42f564a02095bb504fd0a31af8")
                     put("version", 1)
                 }
             }
@@ -763,6 +763,11 @@ class GraphQLRepository(
             putJsonObject("variables") {
                 put("slug", slug)
                 put("platform", "web")
+                putJsonArray("supportedCodecs") {
+                    supportedCodecs.forEach {
+                        add(it)
+                    }
+                }
             }
         }.toString()
         json.decodeFromString<ClipUrlsResponse>(sendPersistedQuery(networkLibrary, headers, body))
@@ -1460,13 +1465,17 @@ class GraphQLRepository(
         val body = buildJsonObject {
             putJsonObject("extensions") {
                 putJsonObject("persistedQuery") {
-                    put("sha256Hash", "374314de591e69925fce3ddc2bcf085796f56ebb8cad67a0daa3165c03adc345")
+                    put("sha256Hash", "33884dcfeab64eb44c2d61255145643cf69ea993e0c6c2ecb0fa46238586a111")
                     put("version", 1)
                 }
             }
             put("operationName", "ChannelPointsContext")
             putJsonObject("variables") {
                 put("channelLogin", channelLogin)
+                putJsonArray("includeGoalTypes") {
+                    add("CREATOR")
+                    add("BOOST")
+                }
             }
         }.toString()
         json.decodeFromString<ChannelPointContextResponse>(sendPersistedQuery(networkLibrary, headers, body))

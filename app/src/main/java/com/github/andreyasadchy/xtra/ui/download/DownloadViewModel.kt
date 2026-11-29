@@ -47,7 +47,7 @@ class DownloadViewModel(
     var backupQualities: List<String>? = null
     var selectedQuality: String? = null
 
-    fun setStream(networkLibrary: String?, gqlHeaders: Map<String, String>, channelLogin: String?, qualities: List<VideoQuality>?, randomDeviceId: Boolean?, xDeviceId: String?, playerType: String?, supportedCodecs: String?, enableIntegrity: Boolean) {
+    fun setStream(networkLibrary: String?, gqlHeaders: Map<String, String>, channelLogin: String?, qualities: List<VideoQuality>?, platform: String?, playerType: String?, supportedCodecs: String?, enableIntegrity: Boolean) {
         if (_qualities.value == null) {
             if (!qualities.isNullOrEmpty()) {
                 _qualities.value = qualities
@@ -56,7 +56,7 @@ class DownloadViewModel(
                     val default = listOf("source", "1080p60", "1080p30", "720p60", "720p30", "480p30", "360p30", "160p30", "audio_only")
                     try {
                         val list = if (!channelLogin.isNullOrBlank()) {
-                            val url = playerRepository.loadStreamPlaylistUrl(applicationContext, networkLibrary, gqlHeaders, channelLogin, randomDeviceId, xDeviceId, playerType, supportedCodecs, false, null, null, null, null, enableIntegrity)
+                            val url = playerRepository.loadStreamPlaylistUrl(applicationContext, networkLibrary, gqlHeaders, channelLogin, platform, playerType, supportedCodecs, false, null, null, null, null, null, enableIntegrity)
                             val playlist = withContext(Dispatchers.IO) {
                                 when {
                                     networkLibrary == C.HTTP_ENGINE && httpEngine.value != null -> @SuppressLint("NewApi") {
@@ -107,15 +107,17 @@ class DownloadViewModel(
                                 }
                             }
                             if (!playlist.isNullOrBlank()) {
-                                val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                                val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                                val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toMutableList()
-                                val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toMutableList()
-                                val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                                val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toMutableList()
+                                val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                                val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                                val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toList()
+                                val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toList()
+                                val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                                val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toList()
                                 stableVariantIds.mapIndexedNotNull { index, variantId ->
                                     urls.getOrNull(index)?.let { url ->
-                                        VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                                        if (!variantId.endsWith("-portrait")) {
+                                            VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                                        } else null
                                     }
                                 }
                             } else {
@@ -129,11 +131,9 @@ class DownloadViewModel(
                             }
                         }
                         _qualities.value = list
-                            .sortedWith(
-                                compareByDescending<VideoQuality> { it.bitrate }
-                                    .thenByDescending { it.frameRate }
-                                    .thenByDescending { it.resolution }
-                            )
+                            .sortedByDescending { it.bitrate }
+                            .sortedByDescending { it.frameRate }
+                            .sortedByDescending { it.resolution }
                             .toMutableList().apply {
                                 find { it.name.equals("source", true) }?.let { source ->
                                     remove(source)
@@ -158,14 +158,14 @@ class DownloadViewModel(
         }
     }
 
-    fun setVideo(networkLibrary: String?, gqlHeaders: Map<String, String>, videoId: String?, animatedPreviewUrl: String?, videoType: String?, qualities: List<VideoQuality>?, playerType: String?, supportedCodecs: String?, enableIntegrity: Boolean) {
+    fun setVideo(networkLibrary: String?, gqlHeaders: Map<String, String>, videoId: String?, animatedPreviewUrl: String?, videoType: String?, qualities: List<VideoQuality>?, supportedCodecs: String?, enableIntegrity: Boolean) {
         if (_qualities.value == null) {
             if (!qualities.isNullOrEmpty()) {
                 _qualities.value = qualities
             } else {
                 viewModelScope.launch {
                     try {
-                        val result = playerRepository.loadVideoPlaylistUrl(networkLibrary, gqlHeaders, videoId, playerType, supportedCodecs, enableIntegrity)
+                        val result = playerRepository.loadVideoPlaylistUrl(networkLibrary, gqlHeaders, videoId, supportedCodecs, enableIntegrity)
                         val url = result.first
                         backupQualities = result.second
                         val playlist = withContext(Dispatchers.IO) {
@@ -218,18 +218,25 @@ class DownloadViewModel(
                             }
                         }
                         if (!playlist.isNullOrBlank()) {
-                            val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                            val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                            val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toMutableList()
-                            val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toMutableList()
-                            val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toMutableList()
-                            val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toMutableList()
-                            playlist.lines().filter { it.startsWith("#EXT-X-SESSION-DATA") }.let { list ->
-                                if (list.isNotEmpty()) {
+                            val stableVariantIds = Regex("STABLE-VARIANT-ID=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                            val resolutions = Regex("RESOLUTION=(\\d+x\\d+)").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                            val frameRates = Regex("FRAME-RATE=([\\d.]+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toFloatOrNull() }.toList()
+                            val bitrates = Regex("BANDWIDTH=(\\d+)\\b").findAll(playlist).mapNotNull { it.groups[1]?.value?.toIntOrNull() }.toList()
+                            val codecs = Regex("CODECS=\"(.+?)\"").findAll(playlist).mapNotNull { it.groups[1]?.value }.toList()
+                            val urls = Regex("https://.*\\.m3u8").findAll(playlist).map(MatchResult::value).toList()
+                            val list = stableVariantIds.mapIndexedNotNull { index, variantId ->
+                                urls.getOrNull(index)?.let { url ->
+                                    if (!variantId.endsWith("-portrait")) {
+                                        VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
+                                    } else null
+                                }
+                            }.toMutableList()
+                            playlist.lines().filter { it.startsWith("#EXT-X-SESSION-DATA") }.let { lines ->
+                                if (lines.isNotEmpty()) {
                                     val url = urls.firstOrNull()?.takeIf { it.contains("/index-") }
                                     val variantId = stableVariantIds.firstOrNull()
                                     if (url != null && variantId != null) {
-                                        list.forEach { line ->
+                                        lines.forEach { line ->
                                             val id = Regex("DATA-ID=\"(.+?)\"").find(line)?.groups?.get(1)?.value
                                             if (id == "com.amazon.ivs.unavailable-media") {
                                                 val value = Regex("VALUE=\"(.+?)\"").find(line)?.groups?.get(1)?.value
@@ -255,7 +262,9 @@ class DownloadViewModel(
                                                                     if (filterReasons != null) {
                                                                         for (filterIndex in 0 until filterReasons.length()) {
                                                                             val filter = filterReasons.optString(filterIndex)
-                                                                            if (filter == "FR_CODEC_NOT_REQUESTED") {
+                                                                            if (filter == "FR_CODEC_NOT_REQUESTED"
+                                                                                || filter == "FR_DUALFORMAT_INCOMPATIBLE" // portrait
+                                                                            ) {
                                                                                 skip = true
                                                                                 break
                                                                             }
@@ -267,28 +276,24 @@ class DownloadViewModel(
                                                                         val frameRate = obj.optString("FRAME-RATE").toFloatOrNull()
                                                                         val bitrate = obj.optInt("BANDWIDTH")
                                                                         val codec = obj.optString("CODECS")
-                                                                        if (!newVariantId.isNullOrBlank()) {
-                                                                            stableVariantIds.add(newVariantId)
-                                                                            if (!resolution.isNullOrBlank()) {
-                                                                                resolutions.add(resolution)
-                                                                            }
-                                                                            if (frameRate != null && frameRate > 0) {
-                                                                                frameRates.add(frameRate)
-                                                                            }
-                                                                            if (bitrate > 0) {
-                                                                                bitrates.add(bitrate)
-                                                                            }
-                                                                            if (!codec.isNullOrBlank()) {
-                                                                                codecs.add(codec)
-                                                                            }
-                                                                            urls.add(url.replace(
-                                                                                "$variantId/index-",
-                                                                                if (urls.find { it.contains("chunked/index-") } == null && newVariantId != "audio_only") {
-                                                                                    "chunked/index-"
-                                                                                } else {
-                                                                                    "$newVariantId/index-"
-                                                                                }
-                                                                            ))
+                                                                        if (!newVariantId.isNullOrBlank() && !newVariantId.endsWith("-portrait")) {
+                                                                            list.add(
+                                                                                VideoQuality(
+                                                                                    name = newVariantId,
+                                                                                    resolution = resolution.takeIf { !it.isNullOrBlank() }?.substringAfter('x')?.toIntOrNull(),
+                                                                                    frameRate = frameRate.takeIf { it != null && it > 0 },
+                                                                                    bitrate = bitrate.takeIf { it > 0 },
+                                                                                    codecs = codec.takeIf { !it.isNullOrBlank() },
+                                                                                    url = url.replace(
+                                                                                        "$variantId/index-",
+                                                                                        if (list.find { it.url?.contains("chunked/index-") == true } == null && newVariantId != "audio_only") {
+                                                                                            "chunked/index-"
+                                                                                        } else {
+                                                                                            "$newVariantId/index-"
+                                                                                        }
+                                                                                    )
+                                                                                )
+                                                                            )
                                                                         }
                                                                     }
                                                                 }
@@ -301,17 +306,10 @@ class DownloadViewModel(
                                     }
                                 }
                             }
-                            val list = stableVariantIds.mapIndexedNotNull { index, variantId ->
-                                urls.getOrNull(index)?.let { url ->
-                                    VideoQuality(variantId, resolutions.getOrNull(index)?.substringAfter('x')?.toIntOrNull(), frameRates.getOrNull(index), bitrates.getOrNull(index), codecs.getOrNull(index), url)
-                                }
-                            }
                             _qualities.value = list
-                                .sortedWith(
-                                    compareByDescending<VideoQuality> { it.bitrate }
-                                        .thenByDescending { it.frameRate }
-                                        .thenByDescending { it.resolution }
-                                )
+                                .sortedByDescending { it.bitrate }
+                                .sortedByDescending { it.frameRate }
+                                .sortedByDescending { it.resolution }
                                 .toMutableList().apply {
                                     find { it.name.equals("source", true) }?.let { source ->
                                         remove(source)
@@ -346,11 +344,9 @@ class DownloadViewModel(
                                     VideoQuality(name, resolution, frameRate.toFloat(), url = url)
                                 }
                                 _qualities.value = list
-                                    .sortedWith(
-                                        compareByDescending<VideoQuality> { it.bitrate }
-                                            .thenByDescending { it.frameRate }
-                                            .thenByDescending { it.resolution }
-                                    )
+                                    .sortedByDescending { it.bitrate }
+                                    .sortedByDescending { it.frameRate }
+                                    .sortedByDescending { it.resolution }
                                     .toMutableList().apply {
                                         find { it.name.equals("source", true) }?.let { source ->
                                             remove(source)
@@ -378,21 +374,19 @@ class DownloadViewModel(
         }
     }
 
-    fun setClip(networkLibrary: String?, gqlHeaders: Map<String, String>, clipId: String?, qualities: List<VideoQuality>?, enableIntegrity: Boolean) {
+    fun setClip(networkLibrary: String?, gqlHeaders: Map<String, String>, clipId: String?, qualities: List<VideoQuality>?, supportedCodecs: String?, enableIntegrity: Boolean) {
         if (_qualities.value == null) {
             if (!qualities.isNullOrEmpty()) {
                 _qualities.value = qualities
             } else {
                 viewModelScope.launch {
                     try {
-                        val list = playerRepository.loadClipQualities(networkLibrary, gqlHeaders, clipId, enableIntegrity)
+                        val list = playerRepository.loadClipQualities(networkLibrary, gqlHeaders, clipId, supportedCodecs, enableIntegrity)
                         if (list != null) {
                             _qualities.value = list
-                                .sortedWith(
-                                    compareByDescending<VideoQuality> { it.bitrate }
-                                        .thenByDescending { it.frameRate }
-                                        .thenByDescending { it.resolution }
-                                )
+                                .sortedByDescending { it.bitrate }
+                                .sortedByDescending { it.frameRate }
+                                .sortedByDescending { it.resolution }
                         }
                     } catch (e: Exception) {
                         if (e.message == C.FAILED_INTEGRITY_CHECK) {
