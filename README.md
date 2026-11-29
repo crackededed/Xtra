@@ -167,6 +167,12 @@ On Windows:
 
 Download the latest APK from [GitHub Releases](https://github.com/tzii/ThystTV/releases/latest). Each release includes an APK checksum; verify the package, checksum, and official signing certificate with the [APK verification guide](docs/APK_VERIFICATION.md) before installing or upgrading.
 
+<p>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.tzii.thysttv%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ftzii%2FThystTV%22%2C%22author%22%3A%22tzii%22%2C%22name%22%3A%22ThystTV%22%7D"><img src="docs/images/badges/obtainium.png" alt="Get it on Obtainium" height="48"></a>
+</p>
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs ThystTV from the same GitHub Releases and updates it when a new release is published. It skips the debug test builds, which are marked as pre-releases.
+
 ThystTV is distributed independently. It is not affiliated with, endorsed by, or sponsored by Twitch Interactive or Amazon.
 
 ## Documentation
