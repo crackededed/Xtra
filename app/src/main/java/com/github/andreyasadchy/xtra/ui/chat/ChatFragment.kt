@@ -820,6 +820,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             if (args.getBoolean(KEY_IS_LIVE)) {
                 viewModel.startLive(
                     requireContext().prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
+                    requireContext().prefs().getBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, true),
                     requireContext().prefs().getString(C.CHAT_RECENT_MESSAGES_URL, "https://recent-messages.robotty.de/api/v2/recent-messages/\$channel"),
                     channelId,
                     channelLogin,
@@ -874,13 +875,16 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     }
 
     fun reconnect() {
+        val channelId = requireArguments().getString(KEY_CHANNEL_ID)
         val channelLogin = requireArguments().getString(KEY_CHANNEL_LOGIN)
         if (channelLogin != null) {
-            viewModel.startLiveChat(requireArguments().getString(KEY_CHANNEL_ID), channelLogin)
+            viewModel.startLiveChat(channelId, channelLogin)
             if (requireContext().prefs().getBoolean(C.CHAT_RECENT, true)) {
                 viewModel.loadRecentMessages(
                     requireContext().prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
+                    requireContext().prefs().getBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, true),
                     requireContext().prefs().getString(C.CHAT_RECENT_MESSAGES_URL, "https://recent-messages.robotty.de/api/v2/recent-messages/\$channel"),
+                    channelId,
                     channelLogin,
                 )
             }

@@ -47,6 +47,7 @@ import com.github.andreyasadchy.xtra.graphql.UserFollowedUsersQuery
 import com.github.andreyasadchy.xtra.graphql.UserFollowedVideosQuery
 import com.github.andreyasadchy.xtra.graphql.UserMessageClickedQuery
 import com.github.andreyasadchy.xtra.graphql.UserQuery
+import com.github.andreyasadchy.xtra.graphql.UserRecentMessagesQuery
 import com.github.andreyasadchy.xtra.graphql.UserResultIDQuery
 import com.github.andreyasadchy.xtra.graphql.UserResultLoginQuery
 import com.github.andreyasadchy.xtra.graphql.UserVideosQuery
@@ -570,6 +571,14 @@ class GraphQLRepository(
             id = if (!id.isNullOrBlank()) Optional.Present(id) else Optional.Absent,
             login = if (!login.isNullOrBlank()) Optional.Present(login) else Optional.Absent,
             targetId = Optional.Present(targetId),
+        )
+        sendQuery(networkLibrary, headers, query)
+    }
+
+    suspend fun loadQueryUserRecentMessages(networkLibrary: String?, headers: Map<String, String>, id: String? = null, login: String? = null): ApolloResponse<UserRecentMessagesQuery.Data> = withContext(Dispatchers.IO) {
+        val query = UserRecentMessagesQuery(
+            id = if (!id.isNullOrBlank()) Optional.Present(id) else Optional.Absent,
+            login = if (!login.isNullOrBlank()) Optional.Present(login) else Optional.Absent,
         )
         sendQuery(networkLibrary, headers, query)
     }
