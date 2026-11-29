@@ -577,4 +577,5 @@
     <string name="stopping_video_swap">Stopping video swap</string>
     <string name="starting_proxy">Starting proxy</string>
     <string name="stopping_proxy">Stopping proxy</string>
+    <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>
 </resources>

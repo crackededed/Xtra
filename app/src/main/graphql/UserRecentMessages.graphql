@@ -1,0 +1,45 @@
+query UserRecentMessages($id: ID, $login: String) {
+    user(id: $id, login: $login, lookupType: ALL) {
+        channel {
+            recentChatMessages {
+                content {
+                    fragments {
+                        content {
+                            ... on CheermoteToken {
+                                bitsAmount
+                            }
+                            ... on Emote {
+                                id
+                            }
+                        }
+                        text
+                    }
+                }
+                id
+                parentMessage {
+                    content {
+                        text
+                    }
+                    sender {
+                        displayName
+                        login
+                    }
+                }
+                sender {
+                    displayName
+                    id
+                    login
+                }
+                senderBadges {
+                    setID
+                    version
+                }
+                senderChatColor
+                sentAt
+                threadParentMessage {
+                    id
+                }
+            }
+        }
+    }
+}
