@@ -40,6 +40,7 @@ type BroadcastSettings {
 
 type Channel {
     chatters: ChattersInfo
+    recentChatMessages: [Message!]
     socialMedias: [SocialMedia!]
 }
 
@@ -92,6 +93,10 @@ type CheermoteGroup {
 
 type CheermoteTier {
     bits: Int
+}
+
+type CheermoteToken {
+    bitsAmount: Int
 }
 
 type Clip {
@@ -247,6 +252,27 @@ type GameSelfConnection {
 type GlobalCheerConfig {
     displayConfig: CheermoteDisplayConfig
     groups: [CheermoteGroup!]
+}
+
+type Message {
+    content: MessageContent
+    id: ID
+    parentMessage: Message
+    sender: User
+    senderBadges: [Badge!]
+    senderChatColor: String
+    sentAt: Time
+    threadParentMessage: Message
+}
+
+type MessageContent {
+    fragments: [MessageFragment!]
+    text: String
+}
+
+type MessageFragment {
+    content: FragmentContent
+    text: String
 }
 
 type PageInfo {
@@ -701,6 +727,7 @@ enum VideoSort {
     VIEWS
 }
 
+union FragmentContent = CheermoteToken | Emote | User
 union UserResult = User | UserDoesNotExist | UserError
 union VideoMomentDetails = GameChangeMomentDetails
 
