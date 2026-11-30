@@ -87,6 +87,7 @@ android {
             "io.coil-kt.coil3:coil-gif:3.4.0",
             "io.coil-kt.coil3:coil-network-okhttp:3.4.0",
             "org.chromium.net:cronet-api:119.6045.31",
+            "org.conscrypt:conscrypt-android:2.9.0",
         ))
     }
 }
