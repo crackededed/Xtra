@@ -137,6 +137,12 @@
         app:singleLineTitle="false" />
 
     <Preference
+        android:key="supported_links"
+        android:title="@string/supported_links"
+        app:iconSpaceReserved="false"
+        app:singleLineTitle="false" />
+
+    <Preference
         android:key="check_updates"
         android:title="@string/check_updates"
         app:iconSpaceReserved="false"

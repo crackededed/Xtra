@@ -578,4 +578,5 @@
     <string name="starting_proxy">Aviende su serbidore intermediàriu</string>
     <string name="stopping_proxy">Firmende su serbidore intermediàriu</string>
     <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>
+    <string name="supported_links">Supported links settings</string>
 </resources>

@@ -441,6 +441,12 @@ class SettingsActivity : AppCompatActivity() {
                 findNavController().navigate(SettingsNavGraphDirections.actionGlobalDownloadSettingsFragment())
                 true
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                findPreference<Preference>("supported_links")?.setOnPreferenceClickListener {
+                    viewModel.openLinkSettings(requireContext())
+                    true
+                }
+            }
             findPreference<Preference>("check_updates")?.setOnPreferenceClickListener {
                 viewModel.checkUpdates(
                     requireContext().prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),

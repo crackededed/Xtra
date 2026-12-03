@@ -2,12 +2,15 @@ package com.github.andreyasadchy.xtra.ui.settings
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.net.http.HttpEngine
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.Settings
 import android.util.JsonReader
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.net.toUri
@@ -266,6 +269,30 @@ class SettingsViewModel(
                 }
             }
         }
+    }
+
+    fun openLinkSettings(context: Context): Boolean {
+        val packageUri = "package:${context.packageName}".toUri()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val direct = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, packageUri)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(direct)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Some OEM shells do not handle this action, fall through
+            } catch (_: SecurityException) {
+                // Activity exists but is not exported for third-party callers
+            }
+        }
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(fallback)
+        } catch (_: ActivityNotFoundException) {
+            // Extremely rare: nothing to open
+        }
+        return false
     }
 
     fun checkUpdates(networkLibrary: String?, url: String, lastChecked: Long) {
