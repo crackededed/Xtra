@@ -2481,7 +2481,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             return
         }
         if (!isMaximized) return
-        val qualities = viewModel.qualities?.takeIf { it.isNotEmpty() } ?: return
+        val qualities = viewModel.qualities?.takeIf { it.isNotEmpty() }
+        if (qualities == null) {
+            Toast.makeText(requireContext(), R.string.quality_options_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         val panelWidth = PlayerPopupPolicy.panelWidthPx(
             binding.playerLayout.width,
             resources.displayMetrics.density,
@@ -2492,7 +2496,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             binding.playerPopupHost.playerPopupPanelContainer,
             false,
         )
-        val trigger = binding.playerControls.quality
+        val trigger = binding.playerControls.let {
+            if (activePlayerPopup == PlayerPopupType.MORE) it.menu else it.quality
+        }
         // Bind before showing: the host measures the finished grid to place
         // the panel before its first frame is drawn.
         val binder = PlayerQualityPopupBinder(
@@ -2585,7 +2591,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             binding.playerPopupHost.playerPopupPanelContainer,
             false,
         )
-        val currentQuality = getQualityMap()?.entries?.find { it.value == viewModel.quality }?.key
+        val currentQuality = currentQualityLabel()
         val currentSpeed = getCurrentSpeed()?.let { speed ->
             requireContext().prefs()
                 .getString(C.PLAYER_SPEED_LIST, "0.25\n0.5\n0.75\n1.0\n1.25\n1.5\n1.75\n2.0\n3.0\n4.0\n8.0")

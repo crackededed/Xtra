@@ -139,6 +139,7 @@
     <string name="api_gql_client_id">ID client GQL</string>
     <string name="playback_speed">Velocità di riproduzione</string>
     <string name="quality">Qualità</string>
+    <string name="quality_options_unavailable">Opzioni di qualità non disponibili al momento.</string>
     <string name="saved_value">Valore salvato</string>
     <string name="video_type_archive">Trasmissione passata</string>
     <string name="video_type_highlight">Evidenziatura</string>

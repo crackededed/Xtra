@@ -20,8 +20,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.FragmentPlayerBinding
+import com.github.andreyasadchy.xtra.databinding.LayoutPlayerMorePopupBinding
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerSpeedPopupBinding
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerVolumeOverlayBinding
+import com.github.andreyasadchy.xtra.model.VideoQuality
+import com.github.andreyasadchy.xtra.model.ui.Game
 import com.github.andreyasadchy.xtra.ui.UiTestRender
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.util.C
@@ -41,6 +44,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 
@@ -100,6 +104,88 @@ class PlayerTvRemoteTest {
             assertTrue(binding.root.dispatchKeyEvent(event))
         }
         assertEquals(1, clicks)
+    }
+
+    @Test fun `TV More quality keeps D-pad focus while options change`() =
+        assertMoreQualityHandlesOptions(usingDpad = true)
+
+    @Test
+    @Config(qualifiers = "w392dp-h800dp-port-mdpi")
+    fun `phone More quality remains open until the selector can open`() =
+        assertMoreQualityHandlesOptions(usingDpad = false)
+
+    private fun assertMoreQualityHandlesOptions(usingDpad: Boolean) {
+        context.prefs().edit { putBoolean(C.PLAYER_MENU_QUALITY, true) }
+        val (fragment, binding) = player()
+        Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+        val model = Mockito.mock(PlayerViewModel::class.java)
+        Mockito.doReturn(MutableStateFlow<List<Game>?>(null)).`when`(model).gamesList
+        ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+        val menuButton = binding.playerControls.menu
+        menuButton.visibility = View.VISIBLE
+        binding.playerControls.quality.visibility = View.GONE
+        val width = if (usingDpad) 960 else 392
+        val height = if (usingDpad) 540 else 800
+        binding.playerLayout.layoutParams = FrameLayout.LayoutParams(width, height)
+        measure(binding.root, width, height)
+        if (usingDpad) reveal(fragment)
+        invoke(fragment, "showMorePopup")
+        measure(binding.root, width, height)
+        idle(250)
+        val more = LayoutPlayerMorePopupBinding.bind(binding.root.findViewById(R.id.morePopupCard))
+        val row = more.morePopupSettings.menuQuality
+        val value = more.morePopupSettings.qualityValue
+        fun selectQuality() {
+            if (usingDpad) {
+                assertTrue(row.requestFocus())
+                press(row, KeyEvent.KEYCODE_DPAD_CENTER)
+            } else {
+                assertTrue(row.performClick())
+            }
+            idle(250)
+        }
+
+        assertEquals(View.GONE, value.visibility)
+        selectQuality()
+        assertTrue(more.root.isShown)
+        assertEquals(context.getString(R.string.quality_options_unavailable), ShadowToast.getTextOfLatestToast())
+        if (usingDpad) assertTrue(row.hasFocus())
+
+        val quality = VideoQuality(name = "720p")
+        Mockito.doReturn(listOf(quality)).`when`(model).qualities
+        Mockito.doReturn(quality).`when`(model).quality
+        fragment.setQualityText()
+        assertEquals(View.VISIBLE, value.visibility)
+        assertFalse(value.text.isNullOrBlank())
+
+        Mockito.doReturn(null as List<VideoQuality>?).`when`(model).qualities
+        Mockito.doReturn(null as VideoQuality?).`when`(model).quality
+        fragment.setQualityText()
+        assertEquals(View.GONE, value.visibility)
+        assertEquals("", value.text.toString())
+        selectQuality()
+        assertTrue(more.root.isShown)
+
+        Mockito.doReturn(true).`when`(fragment).isRemotePlayback()
+        fragment.setQualityText()
+        assertEquals(context.getString(R.string.cast_auto_quality), value.text.toString())
+        selectQuality()
+        assertTrue(more.root.isShown)
+        assertEquals(context.getString(R.string.cast_quality_managed), ShadowToast.getTextOfLatestToast())
+        Mockito.doReturn(false).`when`(fragment).isRemotePlayback()
+        fragment.setQualityText()
+        assertEquals(View.GONE, value.visibility)
+
+        // The options are usable even if no selected-quality label is available.
+        Mockito.doReturn(listOf(quality)).`when`(model).qualities
+        selectQuality()
+        assertFalse(more.root.isAttachedToWindow)
+        assertNotNull(binding.root.findViewById<View>(R.id.qualityPopupCard))
+        val back = ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback")
+        back.handleOnBackPressed()
+        idle(250)
+        assertNull(binding.root.findViewById<View>(R.id.qualityPopupCard))
+        if (usingDpad) assertTrue(menuButton.hasFocus())
     }
 
     @Test fun `closing a popup restores its visible quick control`() {

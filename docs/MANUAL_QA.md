@@ -754,6 +754,12 @@ behavior remain unverified; emulator results are recorded separately in
   and tabs remain available and leave room for video cards.
 - [ ] Live/VoD controls: reveal with D-pad, play/pause, seek, quality, speed,
   volume, More, popup Back/focus restoration; keyboard slider changes persist.
+- [ ] Phone and TV: enable Quality in More and hide the quick quality gear. Open
+  More during startup on a slow connection and select Quality. If qualities are
+  not ready, the menu and focus stay put with an unavailable message. Once
+  options arrive, select Quality without reopening More. Back returns focus to
+  More on TV. After a reload, stale quality labels must disappear. During Cast,
+  selecting Quality still explains that the receiver manages it.
 - [ ] Stream volume (#164), phone and TV: start muted, confirm the crossed speaker
   before opening the slider, then move through 1/29/49/50/100% with touch or D-pad.
   Check low/full speaker at 49/50%, mute and restore 29%, hold a drag over 1.5 s,

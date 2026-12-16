@@ -49,7 +49,8 @@ internal class PlayerMorePopupBinder(
             }
             if (prefs.getBoolean(C.PLAYER_MENU_QUALITY, false)) {
                 menuQuality.visibility = View.VISIBLE
-                menuQuality.setOnClickListener { onDismissRequested() }
+                // A missing label doesn't mean the selector is unavailable.
+                menuQuality.setOnClickListener { fragment.showQualityDialog() }
                 setQuality(qualityText)
             }
 
@@ -172,11 +173,8 @@ internal class PlayerMorePopupBinder(
 
     fun setQuality(text: String?) {
         with(binding) {
-            if (!text.isNullOrBlank() && menuQuality.isVisible) {
-                qualityValue.visibility = View.VISIBLE
-                qualityValue.text = text
-                menuQuality.setOnClickListener { fragment.showQualityDialog() }
-            }
+            qualityValue.isVisible = menuQuality.isVisible && !text.isNullOrBlank()
+            qualityValue.text = text.orEmpty()
         }
     }
 
