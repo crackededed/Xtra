@@ -900,6 +900,8 @@
     <string name="fold_layout_summary" tools:ignore="MissingTranslation">On a half-folded device, show video above the fold with chat below it, or video and chat side by side when held like a book</string>
     <string name="spoiler_free_vods_summary" tools:ignore="MissingTranslation">Hide the seek bar, length and watched progress of VODs, including downloads, so a VOD\'s length does not reveal how many games were played</string>
     <string name="stream_volume" tools:ignore="MissingTranslation">Stream volume</string>
+    <string name="mute_stream" tools:ignore="MissingTranslation">Mute stream</string>
+    <string name="unmute_stream" tools:ignore="MissingTranslation">Unmute stream</string>
     <string name="more_group_stream" tools:ignore="MissingTranslation">Stream</string>
     <string name="more_group_chat" tools:ignore="MissingTranslation">Chat</string>
     <string name="more_group_playback" tools:ignore="MissingTranslation">Playback</string>

@@ -707,6 +707,14 @@ behavior remain unverified; emulator results are recorded separately in
   and tabs remain available and leave room for video cards.
 - [ ] Live/VoD controls: reveal with D-pad, play/pause, seek, quality, speed,
   volume, More, popup Back/focus restoration; keyboard slider changes persist.
+- [ ] Stream volume (#164), phone and TV: start muted, confirm the crossed speaker
+  before opening the slider, then move through 1/29/49/50/100% with touch or D-pad.
+  Check low/full speaker at 49/50%, mute and restore 29%, hold a drag over 1.5 s,
+  then release and verify dismissal and focus. TalkBack should report the current
+  state on the trigger and the next action on the toggle. Device volume must not
+  change this icon. Recheck after switching live streams, opening a VoD, changing
+  quality/speed, minimizing/restoring, PiP/background, and closing/reopening;
+  verify gestures and floating chat. Repeat with the quick control hidden via More.
 - [ ] Minimize, focus/restore mini-player, close/reopen, stream switching,
   PiP/background and chat controls. No focus reaches covered browse content.
 - [ ] Phone/tablet gestures and floating-chat interaction remain regression areas.

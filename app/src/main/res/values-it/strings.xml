@@ -414,6 +414,10 @@
     <string name="viewer_list">Elenco spettatori</string>
     <string name="disconnect_chat">Disconnetti dalla chat</string>
     <string name="volume">Volume</string>
+    <string name="stream_volume">Volume dello stream</string>
+    <string name="mute_stream">Disattiva l\'audio dello stream</string>
+    <string name="unmute_stream">Riattiva l\'audio dello stream</string>
+    <string name="gesture_feedback_muted">Audio disattivato</string>
     <string name="aspect_ratio">Rapporto d\'aspetto</string>
     <string name="player_menu">Menu del lettore</string>
     <string name="restart_player">Riavvia lettore</string>

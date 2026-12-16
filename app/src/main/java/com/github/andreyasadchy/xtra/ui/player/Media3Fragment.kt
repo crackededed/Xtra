@@ -136,6 +136,10 @@ class Media3Fragment : PlayerFragment() {
             }
             val listener = object : Player.Listener {
 
+                override fun onVolumeChanged(volume: Float) {
+                    updateStreamVolumeUi(volume)
+                }
+
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     controller?.let(::refreshCastUi)
                     // Closing releases this controller, so not from inside its own callback.
@@ -461,6 +465,7 @@ class Media3Fragment : PlayerFragment() {
                 }
             }
             controller?.addListener(listener)
+            controller?.let { updateStreamVolumeUi(it.volume) }
             playerListener = listener
             if (!isRemotePlayback() && viewModel.restoreQuality) {
                 viewModel.restoreQuality = false

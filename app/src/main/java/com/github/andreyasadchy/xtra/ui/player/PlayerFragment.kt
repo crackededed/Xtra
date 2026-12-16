@@ -1819,6 +1819,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
                 if (requireContext().prefs().getBoolean(C.PLAYER_VOLUMEBUTTON, true)) {
                     volume.visibility = View.VISIBLE
+                    updateStreamVolumeUi(currentStreamVolume())
                     volume.setOnClickListener {
                         if (activePlayerPopup == PlayerPopupType.VOLUME) hideVolumeOverlay() else showVolumeOverlay()
                     }
@@ -3031,9 +3032,24 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private fun currentStreamVolume(): Float =
+        getCurrentVolume() ?: (prefs.getInt(C.PLAYER_VOLUME, 100) / 100f)
+
+    // The trigger opens a slider, not a mute toggle. Its label stays stable while
+    // the icon and accessibility state follow playback, not Android device volume.
+    protected fun updateStreamVolumeUi(volume: Float) {
+        val button = _binding?.playerControls?.volume ?: return
+        val percent = PlayerVolumeOverlayState.percent(volume)
+        button.setImageResource(PlayerGestureFeedbackState.volumeIcon(percent))
+        val state = if (percent == 0) button.context.getString(R.string.gesture_feedback_muted) else "$percent%"
+        ViewCompat.setStateDescription(button, state)
+        activeVolumePopupBinder?.setPlaybackPercent(percent)
+    }
+
     fun showVolumeOverlay() {
         if (!isMaximized) return
-        val current = getCurrentVolume() ?: (prefs.getInt(C.PLAYER_VOLUME, 100) / 100f)
+        val current = currentStreamVolume()
+        updateStreamVolumeUi(current)
         val panelWidth = PlayerPopupPolicy.panelWidthPx(
             binding.playerLayout.width,
             resources.displayMetrics.density,
@@ -3050,7 +3066,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             state = volumeOverlayState,
             initialValue = current,
             dismissDelayMs = VOLUME_OVERLAY_DISMISS_MS,
-            onVolumeChanged = ::changeVolume,
+            onVolumeChanged = { volume ->
+                updateStreamVolumeUi(volume)
+                changeVolume(volume)
+            },
             onDismissRequested = { hidePlayerPopup() },
         ).also { it.bind() }
         showPlayerPopup(

@@ -8,12 +8,14 @@ import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.edit
+import androidx.core.view.ViewCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.andreyasadchy.xtra.R
@@ -273,6 +275,90 @@ class PlayerTvRemoteTest {
         idle(600)
         assertEquals(1, dismissals)
         volumeBinder.dispose()
+    }
+
+    @Test fun `stream button follows D-pad and mute changes without toggling device volume`() {
+        context.prefs().edit { putInt(C.PLAYER_VOLUME, 50) }
+        val (fragment, binding) = player()
+        Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+        val trigger = binding.playerControls.volume
+        trigger.visibility = View.VISIBLE
+        reveal(fragment)
+        fragment.showVolumeOverlay()
+        measure(binding.root, 960, 540)
+        idle(250)
+        val popup = LayoutPlayerVolumeOverlayBinding.bind(binding.root.findViewById(R.id.volumeOverlayCard))
+
+        fun assertState(icon: Int, state: String, action: Int) {
+            assertEquals(icon, shadowOf(trigger.drawable).createdFromResId)
+            assertEquals(icon, shadowOf(popup.volumeOverlayMute.drawable).createdFromResId)
+            assertEquals(context.getString(R.string.stream_volume), trigger.contentDescription)
+            assertEquals(state, ViewCompat.getStateDescription(trigger))
+            assertEquals(context.getString(action), popup.volumeOverlayMute.contentDescription)
+        }
+
+        assertState(R.drawable.baseline_volume_up_black_24, "50%", R.string.mute_stream)
+        assertTrue(popup.volumeOverlaySlider.requestFocus())
+        press(popup.volumeOverlaySlider, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertState(R.drawable.ic_gesture_volume_down, "49%", R.string.mute_stream)
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertState(R.drawable.baseline_volume_off_black_24, context.getString(R.string.gesture_feedback_muted), R.string.unmute_stream)
+        assertEquals(0, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertState(R.drawable.ic_gesture_volume_down, "49%", R.string.mute_stream)
+        assertEquals(49, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+        fragment.hideVolumeOverlay()
+    }
+
+    @Test
+    @Config(qualifiers = "w392dp-h800dp-port-mdpi")
+    fun `phone drag holds the popup and persists the user choice not a temporary player mute`() {
+        val popup = LayoutPlayerVolumeOverlayBinding.inflate(LayoutInflater.from(context))
+        val slider = popup.volumeOverlaySlider
+        var volume = 0.29f
+        var dismissals = 0
+        val binder = PlayerVolumePopupBinder(
+            context, popup, PlayerVolumeOverlayState(), volume, 1500, { volume = it }, { dismissals++ },
+        )
+        binder.bind()
+        activity.get().setContentView(popup.root)
+        measure(popup.root, 360, 152)
+        assertEquals("29%", popup.volumeOverlayPercent.text.toString())
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertEquals(0f, volume, 0f)
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertEquals(0.29f, volume, 0f)
+
+        fun touch(action: Int, x: Float) {
+            val event = MotionEvent.obtain(0, 0, action, slider.width * x, slider.height / 2f, 0)
+            try {
+                assertTrue(slider.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+        }
+
+        touch(MotionEvent.ACTION_DOWN, 0.50f)
+        touch(MotionEvent.ACTION_MOVE, 0.70f)
+        val chosen = slider.value.toInt()
+        assertTrue(chosen > 50)
+        binder.setPlaybackPercent(0)
+        idle(1600)
+        assertEquals(0, dismissals)
+        assertEquals(chosen.toFloat(), slider.value, 0f)
+        touch(MotionEvent.ACTION_UP, 0.70f)
+        assertEquals(0f, slider.value, 0f)
+        assertEquals(chosen, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+        assertEquals(chosen / 100f, volume, 0f)
+        idle(1600)
+        assertEquals(1, dismissals)
+
+        touch(MotionEvent.ACTION_DOWN, 0.50f)
+        touch(MotionEvent.ACTION_MOVE, 0.30f)
+        val interrupted = slider.value.toInt()
+        assertTrue(interrupted in 1..49)
+        binder.dispose()
+        assertEquals(interrupted, context.prefs().getInt(C.PLAYER_VOLUME, -1))
     }
 
     @Test fun `speed changes during a live rewind keep the saved VoD speed`() {

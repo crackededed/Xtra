@@ -101,7 +101,7 @@ object PlayerGestureFeedbackState {
     /** Brightness at or below this percent shows the half icon; above it, the high icon. */
     const val BRIGHTNESS_HALF_MAX = 66
 
-    /** Device volume below this percent shows the low-volume icon. */
+    /** Volume below this percent shows the low-volume icon. */
     const val VOLUME_LOW_BELOW = 50
 
     /**
@@ -170,7 +170,7 @@ object PlayerGestureFeedbackState {
         }
     }
 
-    /** Device-volume icon that follows the level: off at zero, then low and high speaker. */
+    /** Speaker icon shared by device gestures and stream controls: off at zero, then low and high speaker. */
     fun volumeIcon(percent: Int): Int {
         return when {
             percent <= 0 -> R.drawable.baseline_volume_off_black_24

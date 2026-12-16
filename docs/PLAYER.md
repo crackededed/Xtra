@@ -467,6 +467,11 @@ heading with a full playback-speed accessibility label, keeping 200% text readab
 
 Cards close via outside tap or back. Quality, Speed, and More also have persistent
 header close buttons with 48dp touch targets; Stream volume keeps its auto-dismiss timer.
+Its trigger always opens the slider. It and the mute toggle use a crossed speaker
+at zero, a small speaker below 50%, and a full speaker from 50% up. These follow
+player volume, never the device-volume gesture. The trigger announces the current
+state and the toggle announces its action. Player callbacks only update the UI;
+only user changes are saved. A touch drag suspends auto-dismiss until release.
 In portrait a light scrim dims video/chat and passes taps to the outside-dismiss handler.
 Taps in the card itself do not dismiss it unless an option's action requests dismissal.
 

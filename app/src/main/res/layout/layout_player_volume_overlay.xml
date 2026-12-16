@@ -42,7 +42,7 @@
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="?android:selectableItemBackgroundBorderless"
-                android:contentDescription="@string/volume"
+                android:contentDescription="@string/mute_stream"
                 android:src="@drawable/baseline_volume_up_black_24"
                 app:tint="@android:color/white" />
 
@@ -53,6 +53,7 @@
                 android:layout_marginStart="18dp"
                 android:layout_marginEnd="18dp"
                 android:layout_weight="1"
+                android:contentDescription="@string/stream_volume"
                 android:stepSize="1"
                 android:valueFrom="0"
                 android:valueTo="100"
