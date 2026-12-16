@@ -1,9 +1,26 @@
 package com.github.andreyasadchy.xtra.ui.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoResumePositionTest {
+    @Test fun `TV start may continue only its exact retained request`() {
+        assertTrue(mustReseedTvSource(null, "old-source"))
+        assertTrue(mustReseedTvSource("", ""))
+        assertTrue(mustReseedTvSource("new-source", "old-source"))
+        assertTrue(mustReseedTvSource("new-source", null))
+        assertFalse(mustReseedTvSource("same-request", "same-request"))
+    }
+
+    @Test fun `validated TV seed wins over same-ID retained position without reading it`() {
+        assertEquals(7_000L, videoSourceStartPosition(7_000L, true,
+            { error("must not read the previous owner's player position") }, { 45_000L }))
+        assertEquals(45_000L, videoSourceStartPosition(null, true, { 45_000L }, { 0L }))
+        assertEquals(8_000L, videoSourceStartPosition(null, false, { error("different video") }, { 8_000L }))
+    }
+
     @Test fun `completed and overrun positions restart exactly at zero`() {
         assertEquals(0L, videoResumePosition(60_000L, 60_000L))
         assertEquals(0L, videoResumePosition(60_001L, 60_000L))

@@ -123,8 +123,6 @@ class MainViewModel @Inject constructor(
 
     val updateChecks = UpdateCheckMailbox<UpdateInfo?>()
 
-    fun observeVideoPosition(id: Long) = playerRepository.observeVideoPosition(id)
-
     // This lookup belongs to its rail button, not to the unrelated deep-link playback flow.
     suspend fun fetchTvVideo(id: Long): Video? {
         val response = graphQLRepository.loadQueryVideo(

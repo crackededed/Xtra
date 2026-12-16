@@ -1069,6 +1069,22 @@ inside the player popup host. Selecting another live followed channel switches t
 `MainActivity.switchLiveChannel(source, stream)`, which checks `canReplacePlayer(source)` before
 calling `startStream(stream)` to preserve single-active-player ownership.
 
+## Android TV Continue Watching checkpoint
+
+The rail shortcut is available only on the default Media3 backend with local
+video positions enabled. It keeps one local checkpoint (account, VoD ID,
+duration and milliseconds) outside exported settings, invalidated on a
+different account or a saved-positions clear. It does not show titles,
+thumbnails or progress. Older ID-only records are ignored; nothing is backfilled
+from the legacy positions table, which does not track accounts.
+
+Selecting Resume looks up fresh metadata and verifies the unchanged checkpoint.
+The Media3 service verifies the owner and checkpoint before changing sources,
+including on retry/recreation, and uses that position instead of the position
+of any same-ID retained player. A seed is automatic resume, not an explicit
+timestamp; it does not turn on Twitch sync or change the separate upload consent.
+Ordinary browse, bookmark and phone resume continue using their existing paths.
+
 ## Opt-in Twitch VoD resume sync
 
 Settings → Player → **Sync VoD position with Twitch** (`player_twitch_vod_resume`, off by default,

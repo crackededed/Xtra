@@ -48,6 +48,7 @@ import com.github.andreyasadchy.xtra.model.ui.Stream
 import com.github.andreyasadchy.xtra.model.ui.Video
 import com.github.andreyasadchy.xtra.ui.download.DownloadDialog
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.prefs
@@ -685,6 +686,14 @@ class Media3Fragment : PlayerFragment() {
             val request = UUID.randomUUID().toString()
             val sourceCommand = SessionCommand(command.customAction, Bundle(command.customExtras).apply {
                 putString(PlaybackService.SOURCE_REQUEST, request)
+                val args = arguments
+                if (command.customAction == PlaybackService.START_VIDEO &&
+                    args?.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) == true
+                ) {
+                    putString(TvResumeStore.ARG_OWNER, args.getString(TvResumeStore.ARG_OWNER))
+                    putString(TvResumeStore.ARG_PREVIOUS_SOURCE, sourceRequest.takeIf { acceptedStart })
+                    putInt(TvResumeStore.ARG_DURATION, args.getInt(KEY_DURATION_SECONDS))
+                }
             })
             sourceRequest = request
             lastSourceCommand = sourceCommand

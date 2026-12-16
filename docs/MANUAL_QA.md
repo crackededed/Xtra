@@ -17,7 +17,7 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ### TV Continue Watching (candidate, required)
 
-- [ ] On TV with local video positions enabled, watch part of an online VoD with
+- [ ] On TV using the default Media3 player with local video positions enabled, watch part of an online VoD with
   known duration, close the player and cold-start. The selected tab still has
   focus. Resume above the rail shows no title, image or progress, including in
   accessibility output. Check all five tabs, overscan and large text.
@@ -30,6 +30,13 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 - [ ] Check guest, sign-in, account switch (including back), sign-out, cleared
   positions, disabled position saving, finished, explicit timestamp, live
   rewind, clip, download and no visible tabs. No cross-account shortcut.
+- [ ] Use two accounts with different local checkpoints for the same VoD.
+  A delayed save or retained source from the outgoing account must not alter
+  the new account’s start position. Repeat with a slow controller/playlist,
+  restored activity, and Cancel or Back. Clear saved positions or select a
+  legacy player while a lookup is pending: no late playback. The shortcut is
+  intentionally hidden for platform MediaPlayer and the legacy ExoPlayer
+  debug backend; their ordinary browsing and playback resume are unchanged.
 - [ ] Verify ordinary phone/tablet layout and deep links; live and VoD playback,
   switching, close/reopen, minimize/restore, background/PiP, speed, quality,
   seek gestures and floating chat. No shortcut during existing playback.

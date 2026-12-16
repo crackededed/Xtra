@@ -4119,6 +4119,17 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private fun tvContinueWatchingPosition(): Long? {
+        val ctx = requireContext()
+        if (!TvResumeStore.supportsPlayer(ctx.prefs()) ||
+            !ctx.prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)
+        ) return null
+        val args = requireArguments()
+        return TvResumeStore(ctx.tokenPrefs()).automaticPosition(
+            args.getString(TvResumeStore.ARG_OWNER), args.getString(KEY_VIDEO_ID), args.getInt(KEY_DURATION_SECONDS),
+        )
+    }
+
     protected fun startPlayer() {
         viewModel.started = true
         if (videoType == VIDEO && liveRewindOrigin() != null) {
@@ -4163,6 +4174,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 val usePositions = requireContext().prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)
                 val ignoreSavedPosition = requireArguments().getBoolean(KEY_IGNORE_SAVED_POSITION)
                 val explicitOffset = requireArguments().getLong(KEY_OFFSET, -1L)
+                val args = requireArguments()
+                val usesTvCheckpoint = args.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT)
+                val tvPosition = if (usesTvCheckpoint) {
+                    tvContinueWatchingPosition() ?: run {
+                        // Do not reopen an old shortcut that no longer belongs to this account.
+                        (activity as? MainActivity)?.discardRejectedPlayer(this)
+                        return
+                    }
+                } else null
                 val vodResumeEligible = VodResumePolicy.resolveAndPersistEligibility(
                     arguments = requireArguments(),
                     isOnlineVod = true,
@@ -4182,7 +4202,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 ) {
                     viewModel.startTwitchVodResumeRead(twitchVodResumeSync, videoIdStr)
                 }
-                if (usePositions) {
+                if (tvPosition != null) {
+                    // Treat this as automatic resume for Twitch consent, not an explicit
+                    // timestamp. The legacy shared row can be changed by an outgoing session.
+                    val skipAccessToken = (requireContext().prefs().getString(C.TOKEN_SKIP_VIDEO_ACCESS_TOKEN, "2")?.toIntOrNull() ?: 2) <= 1
+                    playVideo(skipAccessToken, tvPosition)
+                } else if (usePositions) {
                     val id = videoIdStr?.toLongOrNull()
                     if (id != null) {
                         val explicitPosition = if (ignoreSavedPosition) {
@@ -4444,7 +4469,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     requireArguments().getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
                         getCurrentPosition()?.let { position ->
                             viewModel.saveVideoPosition(id, position)
-                            if (viewModel.loaded.value && requireContext().isTelevision()) {
+                            if (viewModel.loaded.value && requireContext().isTelevision() &&
+                                TvResumeStore.supportsPlayer(requireContext().prefs())
+                            ) {
                                 val args = requireArguments()
                                 TvResumeStore(requireContext().tokenPrefs()).save(
                                     args.getString(TvResumeStore.ARG_OWNER), id,
@@ -4644,6 +4671,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (!VodResumePolicy.isEligible(args)) return
         val videoId = args.getString(KEY_VIDEO_ID) ?: return
         val account = twitchVodResumeSync.snapshotAccount() ?: return
+        if (args.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) &&
+            args.getString(TvResumeStore.ARG_OWNER) != account.id
+        ) return
         if (!TwitchVodResumeConsent(requireContext().tokenPrefs()).canWrite(account.id)) return
         val succeededRead = (viewModel.vodResumeReadState.value as? PlayerViewModel.VodResumeReadState.Succeeded)
             ?.takeIf { it.videoId == videoId && it.accountId == account.id }

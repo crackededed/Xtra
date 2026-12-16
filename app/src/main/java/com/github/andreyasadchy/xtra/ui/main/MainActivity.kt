@@ -546,9 +546,8 @@ class MainActivity : AppCompatActivity() {
                 tvContinueWatching = TvContinueWatching(
                     navigation, lifecycleScope, tokenPrefs(), prefs,
                     canOpen = { playerFragment == null && !supportFragmentManager.isStateSaved && !isFinishing },
-                    position = viewModel::observeVideoPosition,
                     fetch = viewModel::fetchTvVideo,
-                    open = { startVideo(it, null) },
+                    open = ::startTvResume,
                 ).also { lifecycle.addObserver(it) }
             }
             navView.post {
@@ -845,6 +844,18 @@ class MainActivity : AppCompatActivity() {
         startPlayer(createVideoPlayer(video, offset, ignoreSavedPosition = offset != null))
     }
 
+    private fun startTvResume(video: Video, checkpoint: TvResumeMarker) {
+        if (playerFragment != null || supportFragmentManager.isStateSaved ||
+            !TvResumeStore.supportsPlayer(prefs) || TvResumeStore(tokenPrefs()).current() != checkpoint
+        ) return
+        val player = Media3Fragment.newInstance(video, null, false)
+        player.requireArguments().apply {
+            putString(TvResumeStore.ARG_OWNER, checkpoint.owner)
+            putBoolean(TvResumeStore.ARG_USE_CHECKPOINT, true)
+        }
+        startPlayer(player)
+    }
+
     private fun createVideoPlayer(video: Video, offset: Long?, ignoreSavedPosition: Boolean): PlayerFragment =
         when (prefs.getString(C.PLAYER, "ExoPlayer")) {
             "MediaPlayer" -> MediaPlayerFragment.newInstance(video, offset, ignoreSavedPosition)
@@ -968,7 +979,7 @@ class MainActivity : AppCompatActivity() {
      * Removes a player without closing service media: a rejected start's, which belongs to
      * something else, or one the user stopped casting outside the player, which is already closed.
      */
-    internal fun discardRejectedPlayer(sourceFragment: Media3Fragment) {
+    internal fun discardRejectedPlayer(sourceFragment: PlayerFragment) {
         lifecycleScope.launch {
             withResumed { removePlayer(sourceFragment, closeSession = false) }
         }
@@ -998,12 +1009,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restorePlayerFragment() {
-        if (playerFragment == null) {
-            playerFragment = supportFragmentManager.findFragmentById(R.id.playerContainer) as? PlayerFragment
-        } else {
-            if (viewModel.isPlayerOpened && playerFragment?.secondViewIsHidden() == true && prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)) {
-                playerFragment?.maximize()
-            }
+        val existing = playerFragment
+        val player = existing ?: supportFragmentManager.findFragmentById(R.id.playerContainer) as? PlayerFragment
+        playerFragment = player
+        val args = player?.arguments
+        if (player != null && args?.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) == true &&
+            args.getString(TvResumeStore.ARG_OWNER) != TvResumeStore(tokenPrefs()).owner
+        ) {
+            player.view?.visibility = View.GONE
+            discardRejectedPlayer(player)
+        } else if (existing != null && viewModel.isPlayerOpened && existing.secondViewIsHidden() == true &&
+            prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)
+        ) {
+            existing.maximize()
         }
         updateCastStrip()
     }

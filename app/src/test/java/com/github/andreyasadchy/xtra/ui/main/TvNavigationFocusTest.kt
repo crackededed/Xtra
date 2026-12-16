@@ -45,7 +45,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -575,15 +574,18 @@ class TvNavigationFocusTest {
         TvResumeStore.watchAccount(accounts)
         accounts.edit().putString(C.USER_ID, "11").apply()
         store.save("11", 22L, 300, 1234L, eligible = true)
-        val position = MutableStateFlow<Long?>(1234L)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
         var pending = CompletableDeferred<Video?>()
         var fetches = 0
         val opened = mutableListOf<String?>()
         val controller = TvContinueWatching(
-            f.helper, scope, accounts, settings, canOpen = { true }, position = { position },
-            fetch = { fetches++; pending.await() }, open = { opened += it.id },
+            f.helper, scope, accounts, settings, canOpen = { true },
+            fetch = { fetches++; pending.await() }, open = { video, checkpoint ->
+                val seed = store.automaticPosition(checkpoint.owner, video.id, video.durationSeconds ?: 0)
+                assertEquals(checkpoint.positionMs, seed)
+                opened += video.id
+            },
         )
         val button = (f.navBar as NavigationRailView).headerView as TextView
         try {
@@ -621,15 +623,54 @@ class TvNavigationFocusTest {
             f.press(KeyEvent.KEYCODE_DPAD_LEFT)
             button.performClick()
             assertEquals(listOf("22"), opened)
-            position.value = 300_000L
+            store.save("11", 22L, 300, 300_000L, eligible = true)
             assertFalse(button.isShown)
-            position.value = 12L
+            store.save("11", 22L, 300, 12L, eligible = true)
             assertTrue(button.isShown)
             settings.edit().putBoolean(C.PLAYER_USE_VIDEOPOSITIONS, false).apply()
             assertFalse(button.isShown)
             settings.edit().putBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true).apply()
-            position.value = null
+            store.clear()
             assertFalse(button.isShown)
+        } finally {
+            controller.onPause(owner)
+            scope.cancel()
+        }
+    }
+
+    @Test fun `switching to a legacy backend cancels pending automatic resume`() {
+        val f = fixture(useRail = true)
+        val accounts = f.root.context.getSharedPreferences("legacyTvAccounts", Context.MODE_PRIVATE)
+        val settings = f.root.context.getSharedPreferences("legacyTvSettings", Context.MODE_PRIVATE)
+        val store = TvResumeStore(accounts)
+        store.save(store.owner, 22L, 300, 1234L, eligible = true)
+        var pending = CompletableDeferred<Video?>()
+        var opened = 0
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        val controller = TvContinueWatching(
+            f.helper, scope, accounts, settings, canOpen = { true },
+            fetch = { pending.await() }, open = { _, _ -> opened++ },
+        )
+        val button = (f.navBar as NavigationRailView).headerView as TextView
+        try {
+            controller.onResume(owner)
+            for ((key, switch) in listOf(
+                C.PLAYER to { settings.edit().putString(C.PLAYER, "MediaPlayer").apply() },
+                C.DEBUG_USE_CUSTOM_PLAYBACK_SERVICE to { settings.edit().putBoolean(C.DEBUG_USE_CUSTOM_PLAYBACK_SERVICE, true).apply() },
+            )) {
+                f.measure()
+                assertTrue(button.isShown)
+                assertTrue(f.helper.focusNavigation())
+                f.press(KeyEvent.KEYCODE_DPAD_LEFT)
+                assertTrue(button.performClick())
+                switch()
+                pending.complete(Video(id = "22", durationSeconds = 300))
+                assertEquals(0, opened)
+                assertFalse(button.isShown)
+                settings.edit().remove(key).apply()
+                pending = CompletableDeferred()
+            }
         } finally {
             controller.onPause(owner)
             scope.cancel()

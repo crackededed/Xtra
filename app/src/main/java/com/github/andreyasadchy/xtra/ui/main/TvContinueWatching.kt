@@ -12,9 +12,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** TV rail only. Moving away cancels the lookup, including while its network call is unwinding. */
@@ -24,18 +21,19 @@ internal class TvContinueWatching(
     private val accounts: SharedPreferences,
     private val settings: SharedPreferences,
     private val canOpen: () -> Boolean,
-    private val position: (Long) -> Flow<Long?>,
     private val fetch: suspend (Long) -> Video?,
-    private val open: (Video) -> Unit,
+    private val open: (Video, TvResumeMarker) -> Unit,
 ) : DefaultLifecycleObserver {
     private val store = TvResumeStore(accounts)
-    private var observing: Job? = null
     private var lookup: Job? = null
+    private var requestedCheckpoint: TvResumeMarker? = null
     private var request = 0L
     private var resumed = false
     private val button = navigation.installResumeAction()
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == C.USER_ID || key == C.PLAYER_USE_VIDEOPOSITIONS || key == TvResumeStore.KEY || key == null) {
+        if (key == C.USER_ID || key == C.PLAYER_USE_VIDEOPOSITIONS || key == C.PLAYER ||
+            key == C.DEBUG_USE_CUSTOM_PLAYBACK_SERVICE || key == TvResumeStore.KEY || key == null
+        ) {
             scope.launch { refresh() }
         }
     }
@@ -55,22 +53,21 @@ internal class TvContinueWatching(
     }
 
     private fun current(): TvResumeMarker? {
-        if (!resumed || !canOpen() || !settings.getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) return null
+        if (!resumed || !canOpen() || !TvResumeStore.supportsPlayer(settings) ||
+            !settings.getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)
+        ) return null
         return store.current()
     }
 
     fun refresh() {
-        observing?.cancel()
-        hide()
-        val marker = current() ?: return
-        observing = scope.launch {
-            position(marker.videoId).distinctUntilChanged().collect { saved ->
-                if (marker == current() && marker.unfinished(saved)) {
-                    button.setOnClickListener { resume(marker) }
-                    button.setOnFocusChangeListener { _, focused -> if (!focused) lookup?.cancel() }
-                    button.isVisible = true
-                } else hide()
-            }
+        val checkpoint = current()
+        if (requestedCheckpoint != checkpoint) lookup?.cancel()
+        if (checkpoint == null) {
+            hide()
+        } else {
+            button.setOnClickListener { resume(checkpoint) }
+            button.setOnFocusChangeListener { _, focused -> if (!focused) lookup?.cancel() }
+            button.isVisible = true
         }
     }
 
@@ -84,6 +81,7 @@ internal class TvContinueWatching(
     private fun resume(marker: TvResumeMarker) {
         if (lookup?.isActive == true || marker != current()) return
         val currentRequest = ++request
+        requestedCheckpoint = marker
         lookup = scope.launch {
             button.setText(R.string.loading)
             try {
@@ -95,16 +93,17 @@ internal class TvContinueWatching(
                     null
                 }
                 ensureActive()
-                val saved = position(marker.videoId).first()
-                ensureActive()
                 if (marker != current() || !button.hasFocus()) return@launch
-                if (video != null && marker.accepts(video.id, saved, video.durationSeconds)) {
-                    open(video)
+                if (video != null && marker.accepts(video.id, video.durationSeconds)) {
+                    open(video, marker)
                 } else {
                     Toast.makeText(button.context, R.string.tv_resume_failed, Toast.LENGTH_SHORT).show()
                 }
             } finally {
-                if (currentRequest == request) button.setText(R.string.resume)
+                if (currentRequest == request) {
+                    requestedCheckpoint = null
+                    button.setText(R.string.resume)
+                }
             }
         }
     }

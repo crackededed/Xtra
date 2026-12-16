@@ -16,9 +16,6 @@ interface VideoPositionsDao {
     @Query("SELECT * FROM video_positions WHERE id = :id")
     fun getById(id: Long): VideoPosition?
 
-    @Query("SELECT position FROM video_positions WHERE id = :id")
-    fun observePosition(id: Long): Flow<Long?>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(position: VideoPosition)
 

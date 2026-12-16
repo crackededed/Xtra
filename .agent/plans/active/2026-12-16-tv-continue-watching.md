@@ -26,7 +26,8 @@ and discard lookups after navigation. Do not start a second player.
 Required before implementation: no. Local, reversible, user-requested work only.
 
 ## Implementation steps
-1. Keep one account-checked marker for eligible TV saves. Use Room for actual progress.
+1. Keep one account-owned checkpoint for eligible TV saves. Do not query
+   global Room positions for this shortcut; an outgoing player can save late.
 2. Add a TV rail action. Resolve current metadata only after a deliberate press.
 3. Exercise eligibility, D-pad behavior and cancellation; document device gaps.
 
@@ -49,8 +50,19 @@ Required before implementation: no. Local, reversible, user-requested work only.
   Offline Gradle could not acquire its shared cache lock. The full builds,
   Robolectric and hardware checks remain unverified.
 
+- 2026-12-16: Final review of the combined 1.8.1 candidate identified a same-VoD
+  cross-account race: a late global row or retained former player could replace
+  the new account's resume position. The local checkpoint now includes its own
+  progress; Media3 checks ownership at source dispatch and overrides any same-ID
+  retained position. Legacy player modes do not offer the shortcut.
+- 2026-12-16: Offline passed 13 tests (four checkpoint policy, six saved/source
+  position tests and three simulated preference-store cases including a delayed
+  same-ID write). Controller/navigation type-checked with platform/Material jars
+  and app R/Video stand-ins. The real Room, remote UI and real Exo handoff tests
+  were added for CI; full Gradle, APK installation and devices remain unverified.
+
 ## Decisions
-Use one marker instead of guessing the latest watch by video ID. Keep titles,
+Use one scoped checkpoint rather than guessing by video ID. Keep titles,
 preview images and progress off the rail, even in accessibility labels.
 
 ## Final PR summary draft
