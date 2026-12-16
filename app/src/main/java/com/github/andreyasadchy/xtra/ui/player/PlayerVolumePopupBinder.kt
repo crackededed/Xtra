@@ -63,7 +63,11 @@ internal class PlayerVolumePopupBinder(
     }
 
     private fun applyUserChoice(value: Int, persist: Boolean) {
-        percent = value.coerceIn(0, 100)
+        val next = value.coerceIn(0, 100)
+        // Material Slider snaps on ACTION_UP before onStopTrackingTouch; a no-op
+        // lift at the same value must not wipe a deferred player-driven update.
+        if (trackingTouch && next == percent) return
+        percent = next
         deferredPlaybackPercent = null
         state.remember(percent)
         if (persist) savePercent() else unsavedTouch = true

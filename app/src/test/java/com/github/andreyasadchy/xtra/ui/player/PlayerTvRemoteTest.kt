@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -20,13 +21,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.FragmentPlayerBinding
-import com.github.andreyasadchy.xtra.databinding.LayoutPlayerMorePopupBinding
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerSpeedPopupBinding
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerVolumeOverlayBinding
 import com.github.andreyasadchy.xtra.model.VideoQuality
 import com.github.andreyasadchy.xtra.model.ui.Game
 import com.github.andreyasadchy.xtra.ui.UiTestRender
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
 import com.github.andreyasadchy.xtra.util.tokenPrefs
@@ -132,9 +133,9 @@ class PlayerTvRemoteTest {
         invoke(fragment, "showMorePopup")
         measure(binding.root, width, height)
         idle(250)
-        val more = LayoutPlayerMorePopupBinding.bind(binding.root.findViewById(R.id.morePopupCard))
-        val row = more.morePopupSettings.menuQuality
-        val value = more.morePopupSettings.qualityValue
+        val moreCard = requireNotNull(binding.root.findViewById<View>(R.id.morePopupCard))
+        val row = requireNotNull(moreCard.findViewById<View>(R.id.menuQuality))
+        val value = requireNotNull(moreCard.findViewById<TextView>(R.id.qualityValue))
         fun selectQuality() {
             if (usingDpad) {
                 assertTrue(row.requestFocus())
@@ -147,7 +148,7 @@ class PlayerTvRemoteTest {
 
         assertEquals(View.GONE, value.visibility)
         selectQuality()
-        assertTrue(more.root.isShown)
+        assertTrue(moreCard.isShown)
         assertEquals(context.getString(R.string.quality_options_unavailable), ShadowToast.getTextOfLatestToast())
         if (usingDpad) assertTrue(row.hasFocus())
 
@@ -164,13 +165,13 @@ class PlayerTvRemoteTest {
         assertEquals(View.GONE, value.visibility)
         assertEquals("", value.text.toString())
         selectQuality()
-        assertTrue(more.root.isShown)
+        assertTrue(moreCard.isShown)
 
         Mockito.doReturn(true).`when`(fragment).isRemotePlayback()
         fragment.setQualityText()
         assertEquals(context.getString(R.string.cast_auto_quality), value.text.toString())
         selectQuality()
-        assertTrue(more.root.isShown)
+        assertTrue(moreCard.isShown)
         assertEquals(context.getString(R.string.cast_quality_managed), ShadowToast.getTextOfLatestToast())
         Mockito.doReturn(false).`when`(fragment).isRemotePlayback()
         fragment.setQualityText()
@@ -179,7 +180,7 @@ class PlayerTvRemoteTest {
         // The options are usable even if no selected-quality label is available.
         Mockito.doReturn(listOf(quality)).`when`(model).qualities
         selectQuality()
-        assertFalse(more.root.isAttachedToWindow)
+        assertFalse(moreCard.isAttachedToWindow)
         assertNotNull(binding.root.findViewById<View>(R.id.qualityPopupCard))
         val back = ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback")
         back.handleOnBackPressed()
@@ -262,6 +263,74 @@ class PlayerTvRemoteTest {
             accounts.edit {
                 remove(C.USER_ID)
                 remove(C.PLAYER_TWITCH_VOD_RESUME)
+            }
+        }
+    }
+
+    @Test fun `late resume waits while a TV dialog holds window focus and opens when focus returns`() {
+        val accounts = context.tokenPrefs()
+        accounts.edit {
+            putString(C.USER_ID, "42")
+            putString(C.PLAYER_TWITCH_VOD_RESUME, "42")
+        }
+        try {
+            val (fragment, binding) = player()
+            Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+            Mockito.doReturn(activity.get().lifecycle).`when`(fragment).lifecycle
+            Mockito.doReturn(true).`when`(fragment).isAdded
+            Mockito.doReturn(100_000L).`when`(fragment).getCurrentPosition()
+            Mockito.doReturn(600_000L).`when`(fragment).getDuration()
+            val model = Mockito.mock(PlayerViewModel::class.java)
+            Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+            ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+            ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+            VodResumePolicy.markReadSucceeded(fragment.requireArguments(), "42")
+            ReflectionHelpers.setField(fragment, "pendingVodResumeSeconds", 120L)
+
+            activity.windowFocusChanged(false)
+            invoke(fragment, "tryShowPendingVodResumePrompt")
+            assertNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+
+            activity.windowFocusChanged(true)
+            fragment.onHostWindowFocusChanged(true)
+            measure(binding.root, 960, 540)
+            idle(250)
+            assertNotNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(C.PLAYER_TWITCH_VOD_RESUME)
+            }
+        }
+    }
+
+    @Test fun `foreign TV checkpoint save does not write Room positions or overwrite another account`() {
+        val accounts = context.tokenPrefs()
+        val store = TvResumeStore(accounts)
+        accounts.edit { putString(C.USER_ID, "22") }
+        store.save("22", 77L, 300, 50_000L, eligible = true)
+        try {
+            val (fragment, _) = player()
+            val args = Bundle().apply {
+                putString("videoId", "77")
+                putInt("durationSeconds", 300)
+                putString(TvResumeStore.ARG_OWNER, "11")
+                putBoolean(TvResumeStore.ARG_USE_CHECKPOINT, true)
+            }
+            Mockito.doReturn(args).`when`(fragment).arguments
+            Mockito.doReturn(120_000L).`when`(fragment).getCurrentPosition()
+            val model = Mockito.mock(PlayerViewModel::class.java)
+            Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+            ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+            ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+
+            invoke(fragment, "savePosition")
+            Mockito.verify(model, Mockito.never()).saveVideoPosition(Mockito.anyLong(), Mockito.anyLong())
+            assertEquals(50_000L, store.current()?.positionMs)
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(TvResumeStore.KEY)
             }
         }
     }
@@ -460,7 +529,7 @@ class PlayerTvRemoteTest {
             context, popup, PlayerVolumeOverlayState(), volume, 1500, { volume = it }, { dismissals++ },
         )
         binder.bind()
-        activity.get().setContentView(popup.root)
+        activity.get().setContentView(popup.root, FrameLayout.LayoutParams(360, 152))
         measure(popup.root, 360, 152)
         assertEquals("29%", popup.volumeOverlayPercent.text.toString())
         assertTrue(popup.volumeOverlayMute.performClick())

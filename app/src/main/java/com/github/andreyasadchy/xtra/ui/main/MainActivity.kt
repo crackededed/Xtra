@@ -358,20 +358,15 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.video.collectLatest { pair ->
-                    val video = pair?.first
-                    val offset = pair?.second
-                    if (video != null) {
-                        if (!video.id.isNullOrBlank()) {
+                    if (pair != null) {
+                        val video = pair.first
+                        val offset = pair.second
+                        if (video != null && !video.id.isNullOrBlank()) {
                             playerFragment?.let {
                                 it.minimize()
                                 closePlayer(it)
                             }
                             startVideo(video, offset)
-                            if (offset != null && prefs.getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) {
-                                video.id.toLongOrNull()?.let { id ->
-                                    viewModel.savePosition(id, offset)
-                                }
-                            }
                         }
                         viewModel.video.value = null
                     }
@@ -585,6 +580,11 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         restorePlayerFragment()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) playerFragment?.onHostWindowFocusChanged(true)
     }
 
     override fun onDestroy() {
@@ -1017,7 +1017,9 @@ class MainActivity : AppCompatActivity() {
             args.getString(TvResumeStore.ARG_OWNER) != TvResumeStore(tokenPrefs()).owner
         ) {
             player.view?.visibility = View.GONE
-            discardRejectedPlayer(player)
+            lifecycleScope.launch {
+                withResumed { removePlayer(player, closeSession = true) }
+            }
         } else if (existing != null && viewModel.isPlayerOpened && existing.secondViewIsHidden() == true &&
             prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)
         ) {

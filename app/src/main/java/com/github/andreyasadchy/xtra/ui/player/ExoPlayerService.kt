@@ -103,7 +103,9 @@ class ExoPlayerService : Service() {
             setHandleAudioBecomingNoisy(prefs().getBoolean(C.PLAYER_HANDLE_AUDIO_BECOMING_NOISY, true))
             setSeekBackIncrementMs(prefs().getString(C.PLAYER_REWIND, "10000")?.toLongOrNull() ?: 10000)
             setSeekForwardIncrementMs(prefs().getString(C.PLAYER_FORWARD, "10000")?.toLongOrNull() ?: 10000)
-        }.build()
+        }.build().apply {
+            volume = prefs().getInt(C.PLAYER_VOLUME, 100) / 100f
+        }
         this.player = player
         player.addListener(
             object : Player.Listener {

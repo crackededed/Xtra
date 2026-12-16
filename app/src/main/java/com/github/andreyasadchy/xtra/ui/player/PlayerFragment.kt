@@ -4471,17 +4471,24 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     protected fun savePosition() {
         when (videoType) {
             VIDEO -> {
+                val args = requireArguments()
+                if (args.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) &&
+                    args.getString(TvResumeStore.ARG_OWNER) != TvResumeStore(requireContext().tokenPrefs()).owner
+                ) return
                 if (requireContext().prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) {
-                    requireArguments().getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
+                    args.getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
                         getCurrentPosition()?.let { position ->
                             viewModel.saveVideoPosition(id, position)
                             if (viewModel.loaded.value && requireContext().isTelevision() &&
                                 TvResumeStore.supportsPlayer(requireContext().prefs())
                             ) {
-                                val args = requireArguments()
+                                val durationSeconds = maxOf(
+                                    args.getInt(KEY_DURATION_SECONDS),
+                                    (getDuration() / 1000L).toInt().coerceAtLeast(0),
+                                )
                                 TvResumeStore(requireContext().tokenPrefs()).save(
                                     args.getString(TvResumeStore.ARG_OWNER), id,
-                                    args.getInt(KEY_DURATION_SECONDS), position, VodResumePolicy.isEligible(args),
+                                    durationSeconds, position, VodResumePolicy.isEligible(args),
                                 )
                             }
                             if (!suppressRemoteResumeOnClose) {
@@ -4534,6 +4541,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         tryShowPendingVodResumePrompt()
     }
 
+    internal fun onHostWindowFocusChanged(hasFocus: Boolean) {
+        if (hasFocus && pendingVodResumeSeconds != null) {
+            tryShowPendingVodResumePrompt()
+        }
+    }
+
     private fun tryShowPendingVodResumePrompt() {
         val remoteSeconds = pendingVodResumeSeconds ?: return
         val args = arguments ?: return
@@ -4558,8 +4571,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             pendingVodResumeSeconds = null
             return
         }
-        // A slow Twitch read must not replace the menu a viewer is using on TV.
-        if (activePlayerPopup != null && requireContext().isTelevision()) return
+        // A slow Twitch read must not replace the menu or dialog a viewer is using on TV.
+        if (requireContext().isTelevision() && (activePlayerPopup != null || !binding.root.hasWindowFocus())) return
         val currentMs = getCurrentPosition() ?: 0L
         val durationMs = getDuration().takeIf { it > 0L } ?: 0L
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
