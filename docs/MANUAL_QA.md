@@ -60,6 +60,27 @@ upgrade. Repeat the affected checks after any candidate change.
   after audio/chat-only modes, brightness, volume, seek and zoom gestures, and
   floating chat. Verify the FOSS build omits Google features and the updater.
 
+### 1.8.x VoD progress regression checks (phone and Android TV)
+
+- [ ] With local progress at 100s and Twitch at 600s, open Videos, Bookmarks,
+  and a plain shared VoD link in turn. Each should retain local progress and
+  offer Resume when read sync is on. Repeat with sync off (local only).
+  Links with `?t=0s` or `?tt_medium=share&t=2m` and Clip → Watch Video must use
+  the explicit position and trigger neither a Twitch read nor a write.
+- [ ] Start with Twitch 15s ahead. Let playback pass the target before pressing
+  Resume on TV, or seek past it before tapping on a phone. Playback must not
+  rewind. Test TV Back, focus return and timeout, phone Dismiss, PiP, rotation,
+  spoiler protection and consent removal before accepting. While a read is
+  pending, open More → Volume. Its D-pad focus must stay put. After dismissal
+  the offer should appear only if Twitch is still at least 15s ahead.
+- [ ] Enable uploads on a test account. Pause at 600s and let the update settle.
+  Restore the player's saved task after OS process death (not just rotation).
+  Seek back to 300s and close before the new read completes, also while offline.
+  The 600s position must survive. Reopen online, verify a fresh read and a
+  forward-only update. Switching account must not expose another account's prompt.
+- [ ] Also run the shared playback, controls, stream switching, floating chat,
+  minimize/restore and close/reopen checks above on the actual candidate.
+
 ### 1.7.2 signed release candidate
 
 The 1.7.2 PRs (#141–#150) were checked with unit tests and on the emulator. Their own

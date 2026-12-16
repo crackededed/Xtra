@@ -26,6 +26,8 @@ import com.github.andreyasadchy.xtra.ui.UiTestRender
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -125,6 +127,57 @@ class PlayerTvRemoteTest {
         reveal(fragment)
         idle(3400)
         assertEquals(View.GONE, binding.playerControls.root.visibility)
+    }
+
+    @Test fun `late resume waits for TV volume and checks the gap again after dismissal`() {
+        activity.windowFocusChanged(true)
+        val accounts = context.tokenPrefs()
+        accounts.edit {
+            putString(C.USER_ID, "42")
+            putString(C.PLAYER_TWITCH_VOD_RESUME, "42")
+        }
+        try {
+            for (stillAhead in listOf(false, true)) {
+                val (fragment, binding) = player()
+                Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+                Mockito.doReturn(activity.get().lifecycle).`when`(fragment).lifecycle
+                Mockito.doReturn(true).`when`(fragment).isAdded
+                Mockito.doReturn(100_000L).`when`(fragment).getCurrentPosition()
+                Mockito.doReturn(600_000L).`when`(fragment).getDuration()
+                val model = Mockito.mock(PlayerViewModel::class.java)
+                Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+                ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+                ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+                binding.playerControls.volume.visibility = View.VISIBLE
+                reveal(fragment)
+                fragment.showVolumeOverlay()
+                measure(binding.root, 960, 540)
+                idle(250)
+                VodResumePolicy.markReadSucceeded(fragment.requireArguments(), "42")
+                ReflectionHelpers.setField(fragment, "pendingVodResumeSeconds", 120L)
+                invoke(fragment, "tryShowPendingVodResumePrompt")
+                assertNotNull(binding.root.findViewById<View>(R.id.volumeOverlayCard))
+                assertNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+                if (!stillAhead) Mockito.doReturn(110_000L).`when`(fragment).getCurrentPosition()
+                val back = ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback")
+                back.handleOnBackPressed()
+                idle(500)
+                val resume = binding.root.findViewById<View>(R.id.vodResumeAcceptButton)
+                assertEquals(stillAhead, resume != null)
+                if (stillAhead) {
+                    assertTrue(requireNotNull(resume).hasFocus())
+                    back.handleOnBackPressed()
+                    idle(250)
+                    assertTrue(VodResumePolicy.isPromptHandled(fragment.requireArguments()))
+                    Mockito.verify(fragment, Mockito.never()).minimize()
+                }
+            }
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(C.PLAYER_TWITCH_VOD_RESUME)
+            }
+        }
     }
 
     @Test fun `inactive minimized controller-disabled and phone players leave key handling unchanged`() {

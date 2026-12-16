@@ -147,7 +147,7 @@ class BookmarksAdapter(
                                 durationSeconds = durationSeconds,
                                 type = item.type,
                                 animatedPreviewURL = item.animatedPreviewURL,
-                            ), position
+                            )
                         )
                     }
                     root.setOnLongClickListener { deleteVideo(item); true }

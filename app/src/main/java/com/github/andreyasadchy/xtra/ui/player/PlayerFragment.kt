@@ -2114,7 +2114,6 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                         animatedPreviewURL = requireArguments().getString(KEY_VIDEO_ANIMATED_PREVIEW),
                                     ),
                                     offset,
-                                    true
                                 )
                             }
                         }
@@ -3001,6 +3000,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 if (context?.isTelevision() == true) {
                     val restored = trigger?.takeIf { it.isShown && it.isEnabled && it.isFocusable }?.requestFocus() == true
                     if (!restored) focusTvController()
+                    // Replacement and teardown skip focus restoration. Only a genuine close
+                    // may release a deferred prompt, and never over a newer popup.
+                    if (pendingVodResumeSeconds != null) {
+                        binding.root.post {
+                            if (_binding === binding && popupGeneration == generation && binding.root.hasWindowFocus()) {
+                                tryShowPendingVodResumePrompt()
+                            }
+                        }
+                    }
                 } else {
                     trigger?.requestFocus()
                 }
@@ -4158,11 +4166,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     videoId = videoIdStr,
                 )
                 val currentAccountId = twitchVodResumeSync.snapshotAccount()?.id
-                if (vodResumeEligible &&
+                // The ViewModel deduplicates reads across rotation. After process death its
+                // accepted/uncertain write history is gone, so refresh before allowing uploads.
+                if (vodResumeEligible && usePositions &&
                     videoIdStr != null &&
                     currentAccountId != null &&
-                    TwitchVodResumeConsent(requireContext().tokenPrefs()).canRead(currentAccountId) &&
-                    !VodResumePolicy.isReadSucceededFor(requireArguments(), currentAccountId)
+                    TwitchVodResumeConsent(requireContext().tokenPrefs()).canRead(currentAccountId)
                 ) {
                     viewModel.startTwitchVodResumeRead(twitchVodResumeSync, videoIdStr)
                 }
@@ -4502,6 +4511,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             pendingVodResumeSeconds = null
             return
         }
+        // A slow Twitch read must not replace the menu a viewer is using on TV.
+        if (activePlayerPopup != null && requireContext().isTelevision()) return
         val currentMs = getCurrentPosition() ?: 0L
         val durationMs = getDuration().takeIf { it > 0L } ?: 0L
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
@@ -4526,11 +4537,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
-    private fun acceptVodResume(remoteSeconds: Long, targetMs: Long) {
+    private fun acceptVodResume(targetMs: Long) {
         val args = arguments ?: return
         VodResumePolicy.markPromptHandled(args)
-        VodResumePolicy.setRemoteBaselineSeconds(args, remoteSeconds)
         pendingVodResumeSeconds = null
+        // The TV prompt can outlive the 15 s lead. A seek or fast playback can also
+        // overtake either prompt. Never jump backwards or use revoked account data.
+        val accountId = VodResumePolicy.readSucceededAccountId(args) ?: return
+        if (!TwitchVodResumeConsent(requireContext().tokenPrefs()).canRead(accountId) ||
+            !requireContext().prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true) ||
+            isVodSpoilerHidden() ||
+            !VodResumePolicy.isStillAhead(targetMs, getCurrentPosition())
+        ) return
         seek(targetMs)
         args.getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
             viewModel.saveVideoPosition(id, targetMs)
@@ -4552,7 +4570,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             targetSeconds = remoteSeconds,
             onAccept = {
                 hidePlayerPopup(restoreFocus = true, animate = true)
-                acceptVodResume(remoteSeconds, targetMs)
+                acceptVodResume(targetMs)
             },
             onDismiss = {
                 arguments?.let(VodResumePolicy::markPromptHandled)
@@ -4579,7 +4597,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         )
         bannerBinding.vodResumeBannerAccept.setOnClickListener {
             dismissVodResumeTouchBanner(markHandled = true)
-            acceptVodResume(remoteSeconds, targetMs)
+            acceptVodResume(targetMs)
         }
         bannerBinding.vodResumeBannerDismiss.setOnClickListener {
             dismissVodResumeTouchBanner(markHandled = true)
@@ -4615,7 +4633,6 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (!TwitchVodResumeConsent(requireContext().tokenPrefs()).canWrite(account.id)) return
         val succeededRead = (viewModel.vodResumeReadState.value as? PlayerViewModel.VodResumeReadState.Succeeded)
             ?.takeIf { it.videoId == videoId && it.accountId == account.id }
-        val readSucceeded = VodResumePolicy.isReadSucceededFor(args, account.id) || succeededRead != null
         val durationMs = getDuration().takeIf { it > 0L } ?: 0L
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
         val targetSeconds = VodResumePolicy.normalizeWriteSeconds(positionMs, durationMs, isProcessing)
@@ -4626,7 +4643,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         val baseline = listOfNotNull(storedBaseline, readBaseline, syncBaseline).maxOrNull()
         val nowMs = System.currentTimeMillis()
         if (!VodResumePolicy.shouldDispatchWrite(
-                readSettled = readSucceeded,
+                readSettled = succeededRead != null,
                 targetSeconds = targetSeconds,
                 remoteBaselineSeconds = baseline,
                 trigger = trigger,

@@ -365,10 +365,10 @@ class MainActivity : AppCompatActivity() {
                                 it.minimize()
                                 closePlayer(it)
                             }
-                            startVideo(video, offset, offset != null)
-                            if (prefs.getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) {
+                            startVideo(video, offset)
+                            if (offset != null && prefs.getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) {
                                 video.id.toLongOrNull()?.let { id ->
-                                    viewModel.savePosition(id, offset ?: 0)
+                                    viewModel.savePosition(id, offset)
                                 }
                             }
                         }
@@ -670,12 +670,10 @@ class MainActivity : AppCompatActivity() {
                 if (url != null) {
                     when {
                         url.contains("twitch.tv/videos/") -> {
-                            val id = url.substringAfter("twitch.tv/videos/").takeIf { it.isNotBlank() }?.let { it.substringBefore("?", it.substringBefore("/")) }
-                            val offset = url.substringAfter("?t=", "").takeIf { it.isNotBlank() }?.let { TwitchApiHelper.getDuration(it).toLong() * 1000 }
-                            if (!id.isNullOrBlank()) {
+                            parseVideoLink(url)?.let { link ->
                                 viewModel.loadVideo(
-                                    id,
-                                    offset,
+                                    link.id,
+                                    link.offsetMs,
                                     prefs.getString(C.NETWORK_LIBRARY, "OkHttp"),
                                     TwitchApiHelper.getGQLHeaders(this),
                                     TwitchApiHelper.getHelixHeaders(this),
@@ -832,8 +830,9 @@ class MainActivity : AppCompatActivity() {
         return startPlayer(fragment)
     }
 
-    fun startVideo(video: Video, offset: Long?, ignoreSavedPosition: Boolean = false) {
-        startPlayer(createVideoPlayer(video, offset, ignoreSavedPosition))
+    /** Only explicit timestamps bypass saved progress. The player reads local history itself. */
+    fun startVideo(video: Video, offset: Long? = null) {
+        startPlayer(createVideoPlayer(video, offset, ignoreSavedPosition = offset != null))
     }
 
     private fun createVideoPlayer(video: Video, offset: Long?, ignoreSavedPosition: Boolean): PlayerFragment =

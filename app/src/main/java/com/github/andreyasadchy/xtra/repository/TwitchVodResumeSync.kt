@@ -268,7 +268,6 @@ class TwitchVodResumeSync internal constructor(
             try {
                 while (current != null) {
                     val request = current
-                    var shouldStopChain = false
                     if (!isBlockedForAccount(request.account.id) &&
                         currentAccountIdProvider() == request.account.id &&
                         isTokenCurrent(request.account)
@@ -311,33 +310,22 @@ class TwitchVodResumeSync internal constructor(
                                             videoState.uncertainSecondsByAccount[accountId] = request.seconds
                                         }
                                         recordFailure(request.account, error.failure)
-                                        if (isBlockedForAccount(request.account.id)) {
-                                            shouldStopChain = true
-                                        }
                                     }
                                 }
                             }
                         }
                     }
                     current = synchronized(videoState.slotLock) {
-                        if (shouldStopChain) {
-                            if (videoState.writeDrainSignal === mySignal) {
-                                videoState.latestPending = null
-                                videoState.writeInFlight = false
-                                mySignal.complete(Unit)
-                                videoState.writeDrainSignal = null
-                            }
-                            null
-                        } else {
-                            val next = videoState.latestPending
-                            videoState.latestPending = null
-                            if (next == null && videoState.writeDrainSignal === mySignal) {
-                                videoState.writeInFlight = false
-                                mySignal.complete(Unit)
-                                videoState.writeDrainSignal = null
-                            }
-                            next
+                        // A pending write may belong to a different account. Recheck that
+                        // request's own session and circuit at the top of the next iteration.
+                        val next = videoState.latestPending
+                        videoState.latestPending = null
+                        if (next == null && videoState.writeDrainSignal === mySignal) {
+                            videoState.writeInFlight = false
+                            mySignal.complete(Unit)
+                            videoState.writeDrainSignal = null
                         }
+                        next
                     }
                 }
             } finally {

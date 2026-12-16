@@ -1084,10 +1084,19 @@ with Twitch's private GraphQL endpoints (`queryUserViewedVideo` / `updateUserVie
   persisted in fragment arguments so `Don't keep activities` recreation preserves gating and handled
   prompt state. Live streams, clips, live rewind, offline downloads, `player_use_videopositions=false`,
   and explicit-offset opens are excluded.
-- Reads run once per video in `viewModelScope` (waiting on a per-video mutex if a close write for
-  that video is in flight). Prompts require `loaded.value == true`, a `>= 15s` forward gap against
-  live `getCurrentPosition()`, and no Spoiler Shield / Spoiler-Free hiding. Accepting calls `seek()`
-  and `viewModel.saveVideoPosition()` directly without bouncing through `savePosition()`.
+- Videos and Bookmarks open through automatic resume: card progress is only for
+  display, not an explicit timestamp. A plain Twitch link must not save zero over
+  the local position. An explicit `t` (including zero, even after share tags)
+  bypasses both local lookup and Twitch sync.
+- Reads run once per player ViewModel (waiting on a per-video mutex if a close
+  write is in flight). Rotation reuses that read. A new ViewModel after process
+  death must read again before uploading: the saved baseline is a lower bound,
+  not proof the last write was confirmed. A failed read leaves playback local.
+- Prompts require `loaded.value == true`, a `>= 15s` forward gap against live
+  `getCurrentPosition()`, and no Spoiler Shield / Spoiler-Free hiding. Accepting
+  rechecks consent, spoilers and that the target is still ahead before calling
+  `seek()` and `viewModel.saveVideoPosition()` directly. A late press cannot rewind
+  a viewer who has already passed the target.
 - Writes trigger from user pause hooks in `Media3Fragment`, `ExoPlayerFragment`, and
   `MediaPlayerFragment` (15 s minimum pause cadence) and from `PlayerFragment.savePosition()`
   (`close()`, `onStop()`, `startAudioOnly()` — never throttled by pause cadence). A unified
@@ -1101,9 +1110,14 @@ with Twitch's private GraphQL endpoints (`queryUserViewedVideo` / `updateUserVie
   can mean Twitch saved the position. Until a successful read or a confirmed
   forward write, the coordinator protects that position against earlier or
   duplicate writes for the same account and video. It never reports an uncertain
-  write as accepted or retries it automatically.
+  write as accepted or retries it automatically. After an account switch a
+  previous account's late failure cannot clear the new account's queued write;
+  the new request still passes its own consent, session and cooldown checks.
 - On Android TV, the prompt hosts in `PlayerPopupType.VOD_RESUME` with **Resume** focused, `Back`
   dismissing without minimizing, and an 18 s inactivity timeout reset on key input.
+  A late response waits for an existing player popup to close. Recheck the
+  15-second lead and consent after dismissal; replacement and teardown do not
+  independently launch another prompt.
 - On touch screens the banner host sits above the player gesture layer.
   Its buttons handle their own taps. The empty area passes touches to the player.
 

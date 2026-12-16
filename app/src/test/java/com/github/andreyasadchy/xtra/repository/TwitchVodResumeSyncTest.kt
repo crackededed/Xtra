@@ -396,4 +396,62 @@ class TwitchVodResumeSyncTest {
         assertTrue(freshRead.isSuccess)
         assertEquals(77L, freshRead.getOrNull()?.seconds)
     }
+
+    @Test fun `a rate limit drops same-account queued writes without retrying`() = runTest {
+        val writes = mutableListOf<Long>()
+        val sync = TwitchVodResumeSync(
+            readOp = { _, id, _ -> TwitchVodResumeRepository.Position(id, null) },
+            writeOp = { _, _, seconds, _ ->
+                writes += seconds
+                throw TwitchVodResumeRepository.ResumeException(TwitchVodResumeRepository.Failure.RATE_LIMITED)
+            },
+            currentAccountIdProvider = { account.id },
+            accountSnapshotProvider = { account },
+            clockMs = { testScheduler.currentTime },
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        assertTrue(sync.enqueueWrite(TwitchVodResumeSync.WriteRequest(account, "1001", 100L)))
+        assertTrue(sync.enqueueWrite(TwitchVodResumeSync.WriteRequest(account, "1001", 200L)))
+        advanceUntilIdle()
+        assertTrue(sync.isBlockedForAccount(account.id))
+        assertEquals(listOf(100L), writes)
+        assertTrue(sync.readPosition("1001").isFailure)
+    }
+
+    @Test fun `a delayed failure from account A must not discard account B's pending progress`() = runTest {
+        val other = TwitchVodResumeRepository.Account("99", mapOf("Authorization" to "OAuth other", "Client-ID" to "cid"))
+        var active = other
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val writes = mutableListOf<String>()
+        val sync = TwitchVodResumeSync(
+            readOp = { _, id, _ -> TwitchVodResumeRepository.Position(id, 50L) },
+            writeOp = { user, _, seconds, _ ->
+                writes += "${user.id}:$seconds"
+                if (user.id == account.id) {
+                    started.complete(Unit)
+                    finish.await()
+                    throw TwitchVodResumeRepository.ResumeException(TwitchVodResumeRepository.Failure.RATE_LIMITED)
+                }
+                seconds
+            },
+            currentAccountIdProvider = { active.id },
+            accountSnapshotProvider = { active },
+            clockMs = { testScheduler.currentTime },
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        assertTrue(sync.readPosition("1001").isSuccess)
+        active = account
+        assertTrue(sync.readPosition("1001").isSuccess)
+        assertTrue(sync.enqueueWrite(TwitchVodResumeSync.WriteRequest(active, "1001", 600L)))
+        started.await()
+        active = other
+        assertTrue(sync.enqueueWrite(TwitchVodResumeSync.WriteRequest(active, "1001", 300L)))
+        finish.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(sync.isBlockedForAccount(account.id))
+        assertFalse(sync.isBlockedForAccount(other.id))
+        assertEquals(listOf("42:600", "99:300"), writes)
+        assertEquals(300L, sync.acceptedBaselineSeconds(other.id, "1001"))
+    }
 }

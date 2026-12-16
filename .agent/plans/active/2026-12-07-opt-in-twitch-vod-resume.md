@@ -54,7 +54,7 @@ Twitch returns populated entries for either our writes or official web playback.
 
 1. **Strict session gating persisted in `requireArguments()`:** Decide eligibility
    once on the first `startPlayer()` BEFORE `KEY_IGNORE_SAVED_POSITION` and
-   `KEY_OFFSET` are cleared, and persist eligibility, read-once, and
+   `KEY_OFFSET` are cleared, and persist eligibility, baseline ownership and
    prompt-handled state in `requireArguments()` so `Don't keep activities`
    recreation never re-prompts or forgets explicit offsets. Skip live streams,
    clips, live rewind, offline downloads, `PLAYER_USE_VIDEOPOSITIONS == false`,
@@ -63,7 +63,8 @@ Twitch returns populated entries for either our writes or official web playback.
    - Run the read in `viewModelScope` (survives rotation). A read for a video
      waits on the per-video mutex if a write for that same video is still in
      flight.
-   - Never write for a VoD until its initial remote read has settled.
+   - Never write for a VoD until this ViewModel has a successful remote read
+     for the current video and account. A restored baseline alone is stale.
    - Maintain a single `remoteBaselineSeconds` (set from remote read, updated on
      each accepted write). Skip writes while `targetSeconds < remoteBaselineSeconds`
      and require `abs(targetSeconds - remoteBaselineSeconds) >= 10s` when a
@@ -75,7 +76,8 @@ Twitch returns populated entries for either our writes or official web playback.
      `videoResumePosition()`).
    - Accepting calls `seek(remoteMs)`, `viewModel.saveVideoPosition(id, remoteMs)`
      directly (never `savePosition()`, which would bounce the value back to
-     Twitch), and updates `remoteBaselineSeconds`.
+     Twitch), keeping the baseline recorded on read. At acceptance recheck
+     consent, spoiler protection, and whether playback has passed the target.
 3. **Write cadence, coalescing & transport efficiency:**
    - 15 s minimum interval applies ONLY to user-pause writes; close/switch/stop
      writes always go out if the baseline/delta rule passes.
