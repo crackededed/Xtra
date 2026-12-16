@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
+import android.widget.TextView
 import androidx.core.view.doOnLayout
 import androidx.recyclerview.widget.RecyclerView
 import com.github.andreyasadchy.xtra.R
@@ -24,6 +25,7 @@ internal class TvNavigationFocus(
     private val fallbackRoot: () -> View? = { null },
 ) {
     private val isVerticalRail: Boolean = navBar is NavigationRailView
+    private var resumeButton: TextView? = null
     private var lastContentFocus: WeakReference<View>? = null
 
     fun install() {
@@ -43,11 +45,15 @@ internal class TvNavigationFocus(
                             if (event.action == KeyEvent.ACTION_DOWN) {
                                 val items = navigationItems()
                                 val delta = if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
-                                items.getOrNull(items.indexOf(item) + delta)?.requestFocus()
+                                val next = items.indexOf(item) + delta
+                                if (next == -1) focusResumeAction() else items.getOrNull(next)?.requestFocus()
                             }
                             true
                         }
-                        awayFromContentKey -> true
+                        awayFromContentKey -> {
+                            if (event.action == KeyEvent.ACTION_DOWN) focusResumeAction()
+                            true
+                        }
                         else -> false
                     }
                 } else {
@@ -75,7 +81,39 @@ internal class TvNavigationFocus(
         }
     }
 
-    fun isNavigationFocused(): Boolean = navBar.hasFocus()
+    fun installResumeAction(): TextView {
+        val rail = navBar as NavigationRailView
+        rail.addHeaderView(R.layout.view_tv_resume)
+        return (rail.headerView as TextView).also { button ->
+            resumeButton = button
+            button.applyTvFocusOutline()
+            button.setOnKeyListener { _, key, event ->
+                when (key) {
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (event.action == KeyEvent.ACTION_DOWN) navigationItems().firstOrNull()?.requestFocus()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> true
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        val rtl = rail.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                        if (event.action == KeyEvent.ACTION_DOWN && (key == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) {
+                            focusContent()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+    }
+
+    private fun focusResumeAction() {
+        resumeButton?.takeIf { it.isShown && it.isEnabled }?.requestFocus()
+    }
+
+    fun isResumeFocused(): Boolean = resumeButton?.hasFocus() == true
+
+    fun isNavigationFocused(): Boolean = navBar.hasFocus() && !isResumeFocused()
 
     fun focusNavigation(): Boolean {
         val items = navigationItems()

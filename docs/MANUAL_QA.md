@@ -15,6 +15,25 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### TV Continue Watching (candidate, required)
+
+- [ ] On TV with local video positions enabled, watch part of an online VoD with
+  known duration, close the player and cold-start. The selected tab still has
+  focus. Resume above the rail shows no title, image or progress, including in
+  accessibility output. Check all five tabs, overscan and large text.
+- [ ] From any tab press Left (Right in RTL), then Select. Also try Up from
+  the first tab. Check the local position, then repeat with read-only Twitch
+  sync, separate updates and Spoiler Shield. No metadata lookup before Select.
+- [ ] While loading, press Back to refocus the selected tab or move into content.
+  No late playback or twin player. Try repeated Select, poor connectivity and
+  an unavailable VoD. The tab should stay selected and retry should work.
+- [ ] Check guest, sign-in, account switch (including back), sign-out, cleared
+  positions, disabled position saving, finished, explicit timestamp, live
+  rewind, clip, download and no visible tabs. No cross-account shortcut.
+- [ ] Verify ordinary phone/tablet layout and deep links; live and VoD playback,
+  switching, close/reopen, minimize/restore, background/PiP, speed, quality,
+  seek gestures and floating chat. No shortcut during existing playback.
+
 ### 1.8.0 signed release candidate
 
 Record the frozen SHA, workflow run, APK SHA-256, devices and results in the

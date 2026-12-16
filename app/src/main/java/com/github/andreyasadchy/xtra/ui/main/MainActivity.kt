@@ -128,6 +128,7 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
     private lateinit var navController: NavController
     private var tvNavigation: TvNavigationFocus? = null
+    private var tvContinueWatching: TvContinueWatching? = null
     private val tvNavigationBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             tvNavigation?.focusNavigation()
@@ -541,6 +542,15 @@ class MainActivity : AppCompatActivity() {
             },
             fallbackRoot = { screen()?.view?.findViewById<View>(R.id.appBar) },
         ).also { navigation ->
+            if (binding.tvNavRailContainer.isVisible) {
+                tvContinueWatching = TvContinueWatching(
+                    navigation, lifecycleScope, tokenPrefs(), prefs,
+                    canOpen = { playerFragment == null && !supportFragmentManager.isStateSaved && !isFinishing },
+                    position = viewModel::observeVideoPosition,
+                    fetch = viewModel::fetchTvVideo,
+                    open = { startVideo(it, null) },
+                ).also { lifecycle.addObserver(it) }
+            }
             navView.post {
                 navigation.prepareContent()
                 navigation.install()
@@ -569,7 +579,7 @@ class MainActivity : AppCompatActivity() {
         } == true
         val keyboardVisible = ViewCompat.getRootWindowInsets(binding.root)
             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        tvNavigationBack.isEnabled = atRoot && navView.isVisible &&
+        tvNavigationBack.isEnabled = (atRoot || navigation.isResumeFocused()) && navView.isVisible &&
             !navigation.isNavigationFocused() && playerFragment?.isMaximized != true && !keyboardVisible
     }
 
@@ -1001,6 +1011,7 @@ class MainActivity : AppCompatActivity() {
     /** The minimized player already shows a Cast session; the strip is for when none is open. */
     private fun updateCastStrip() {
         if (::castStrip.isInitialized) castStrip.setAllowed(playerFragment == null)
+        tvContinueWatching?.refresh()
     }
 
     fun setSleepTimer(duration: Long) {

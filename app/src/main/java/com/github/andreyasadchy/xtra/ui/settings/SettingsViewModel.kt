@@ -38,6 +38,7 @@ import com.github.andreyasadchy.xtra.ui.common.ProtectedCategory
 import com.github.andreyasadchy.xtra.ui.common.ProtectedChannel
 import com.github.andreyasadchy.xtra.ui.main.LiveNotificationWorker
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.HttpEngineUtils
 import com.github.andreyasadchy.xtra.util.NetworkLibraryFallback
@@ -47,6 +48,7 @@ import com.github.andreyasadchy.xtra.util.getByteArrayCronetCallback
 import com.github.andreyasadchy.xtra.util.m3u8.PlaylistUtils
 import com.github.andreyasadchy.xtra.util.m3u8.Segment
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.github.andreyasadchy.xtra.util.update.UpdateCheckMailbox
 import com.github.andreyasadchy.xtra.util.update.UpdateHost
 import com.github.andreyasadchy.xtra.util.update.UpdateManager
@@ -143,6 +145,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun deletePositions() {
+        TvResumeStore(applicationContext.tokenPrefs()).clear()
         viewModelScope.launch {
             playerRepository.deleteVideoPositions()
             offlineRepository.deletePositions()

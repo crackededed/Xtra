@@ -1500,6 +1500,8 @@ class PlayerRepository @Inject constructor(
 
     fun loadVideoPositions() = videoPositions.getAll()
 
+    fun observeVideoPosition(id: Long) = videoPositions.observePosition(id)
+
     suspend fun getVideoPosition(id: Long) = withContext(Dispatchers.IO) {
         videoPositions.getById(id)
     }

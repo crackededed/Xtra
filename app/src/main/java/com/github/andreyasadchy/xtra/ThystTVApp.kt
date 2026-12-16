@@ -18,13 +18,16 @@ import coil3.network.NetworkResponse
 import coil3.network.NetworkResponseBody
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.util.DebugLogger
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import android.os.StrictMode
 import com.github.andreyasadchy.xtra.util.HttpEngineUtils
 import com.github.andreyasadchy.xtra.util.NetworkLibraryFallback
 import com.github.andreyasadchy.xtra.util.coil.CacheControlCacheStrategy
 import com.github.andreyasadchy.xtra.util.getByteArrayCronetCallback
+import com.github.andreyasadchy.xtra.util.isTelevision
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -53,6 +56,7 @@ class ThystTVApp : Application(), Configuration.Provider, SingletonImageLoader.F
         setupStrictMode()
         // Before anything reads the setting: F-Droid's build has no Cronet.
         NetworkLibraryFallback.applyAtStartup(this)
+        if (isTelevision()) TvResumeStore.watchAccount(tokenPrefs())
     }
 
     @Inject

@@ -731,4 +731,6 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">Chiudi</string>
+    <string name="tv_continue_watching">Riprendi la visione dell’ultimo video</string>
+    <string name="tv_resume_failed">Impossibile riprendere la visione. Controlla la connessione o prova con un altro video.</string>
 </resources>

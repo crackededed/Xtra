@@ -113,6 +113,7 @@ import com.github.andreyasadchy.xtra.ui.login.ClipAuthorization
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.login.RevokeTarget
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.addWindowGlobalLayoutListener
@@ -1218,6 +1219,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     override fun onCreate(savedInstanceState: Bundle?) {
         videoType = requireArguments().getString(KEY_TYPE)
+        // Keep the original account across recreation; never re-label a late save after sign-out.
+        if (videoType == VIDEO && requireContext().isTelevision() &&
+            !requireArguments().containsKey(TvResumeStore.ARG_OWNER)
+        ) {
+            requireArguments().putString(TvResumeStore.ARG_OWNER, TvResumeStore(requireContext().tokenPrefs()).owner)
+        }
         if (videoType == OFFLINE_VIDEO) {
             enableNetworkCheck = false
         }
@@ -4437,6 +4444,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     requireArguments().getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
                         getCurrentPosition()?.let { position ->
                             viewModel.saveVideoPosition(id, position)
+                            if (viewModel.loaded.value && requireContext().isTelevision()) {
+                                val args = requireArguments()
+                                TvResumeStore(requireContext().tokenPrefs()).save(
+                                    args.getString(TvResumeStore.ARG_OWNER), id,
+                                    args.getInt(KEY_DURATION_SECONDS), position, VodResumePolicy.isEligible(args),
+                                )
+                            }
                             if (!suppressRemoteResumeOnClose) {
                                 maybeWriteTwitchVodResume(position, VodResumeWriteTrigger.CLOSE_OR_STOP)
                             }
