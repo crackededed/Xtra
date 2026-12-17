@@ -1,5 +1,22 @@
 # Roadmap
 
+## 1.8.1 / code 23 (published December 17, 2026)
+
+- Local, account-scoped Continue Watching (**Resume**) shortcut in the Android TV
+  navigation rail (default Media3 player, spoiler-safe).
+- Stream volume level icon, TalkBack state, exact slider persistence across mute,
+  touch drags and reopen without a 100% flash, and top-anchored **More → Stream volume**
+  when the quick button is hidden (#164).
+- **More → Quality** stays open while stream quality options load, and Twitch VoD
+  resume sync handles `?t=0` links, TV dialog focus, failed VoD links and transient
+  30-second HLS startup durations cleanly.
+
+The upgrade baseline is 1.8.0. Database version 36 stays unchanged. See
+[release notes](release-notes/1.8.1.md).
+[GitHub Release 1.8.1](https://github.com/tzii/ThystTV/releases/tag/v1.8.1)
+uses the signed Full APK from `280c3b10b`. F-Droid tracks the separate FOSS
+companion tag (`foss-v1.8.1`) on the same commit.
+
 ## 1.8.0 / code 22 (published December 12, 2026)
 
 - Android TV navigation rail, launcher banner, playback keys and a switcher for

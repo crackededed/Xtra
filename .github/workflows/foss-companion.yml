@@ -15,10 +15,10 @@ jobs:
     if: github.repository == 'tzii/ThystTV' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the published 1.8.0 source
+      - name: Check out the published 1.8.1 source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 4dfe9cfb80436d2e1848be7612bebf5780f6210b
+          ref: 280c3b10be1f1321fc7d81baafe3f39452874436
           persist-credentials: false
 
       - name: Set up Java
@@ -39,7 +39,7 @@ jobs:
       - name: Save unsigned APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: thysttv-1.8.0-foss-unsigned
+          name: thysttv-1.8.1-foss-unsigned
           path: app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
@@ -68,7 +68,7 @@ jobs:
       - name: Download the unsigned APK from this run
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: thysttv-1.8.0-foss-unsigned
+          name: thysttv-1.8.1-foss-unsigned
           path: unsigned-foss
 
       - name: Sign the FOSS companion
@@ -92,27 +92,27 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --v4-signing-enabled false \
             --ks "$keystore_dir/release.jks" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --out foss-companion/ThystTV-1.8.0-foss.apk unsigned-foss/app-foss-release-unsigned.apk
+            --out foss-companion/ThystTV-1.8.1-foss.apk unsigned-foss/app-foss-release-unsigned.apk
 
       - name: Verify the signed package and checksum
         env:
-          APK_PATH: foss-companion/ThystTV-1.8.0-foss.apk
+          APK_PATH: foss-companion/ThystTV-1.8.1-foss.apk
           EXPECTED_PACKAGE_ID: com.tzii.thysttv
-          EXPECTED_VERSION_NAME: '1.8.0'
-          EXPECTED_VERSION_CODE: '22'
+          EXPECTED_VERSION_NAME: '1.8.1'
+          EXPECTED_VERSION_CODE: '23'
         run: |
           set -euo pipefail
           export EXPECTED_CERT_SHA256="$(cat scripts/release/official-signing-certificate.sha256)"
           bash scripts/release/verify-apk.sh
           cd foss-companion
-          sha256sum ThystTV-1.8.0-foss.apk > ThystTV-1.8.0-foss.apk.sha256
+          sha256sum ThystTV-1.8.1-foss.apk > ThystTV-1.8.1-foss.apk.sha256
 
       - name: Save signed prerelease assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: thysttv-1.8.0-foss-companion
+          name: thysttv-1.8.1-foss-companion
           path: |
-            foss-companion/ThystTV-1.8.0-foss.apk
-            foss-companion/ThystTV-1.8.0-foss.apk.sha256
+            foss-companion/ThystTV-1.8.1-foss.apk
+            foss-companion/ThystTV-1.8.1-foss.apk.sha256
           if-no-files-found: error
           retention-days: 14
