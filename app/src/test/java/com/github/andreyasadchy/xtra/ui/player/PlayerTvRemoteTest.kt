@@ -197,6 +197,27 @@ class PlayerTvRemoteTest {
         assertVolumePopupFocusRestored(quickControlVisible = false)
     }
 
+    @Test fun `More Volume anchors near the menu button instead of the bottom when quick volume is hidden`() {
+        val (fragment, binding) = player()
+        Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+        binding.playerLayout.layoutParams = FrameLayout.LayoutParams(1060, 596)
+        binding.playerControls.root.visibility = View.VISIBLE
+        binding.playerControls.volume.visibility = View.GONE
+        binding.playerControls.menu.visibility = View.VISIBLE
+        measure(binding.root, 1060, 2376)
+
+        fragment.showVolumeOverlay()
+        measure(binding.root, 1060, 2376)
+        idle(250)
+
+        assertSame(binding.playerControls.menu, ReflectionHelpers.getField<View?>(fragment, "activePopupTrigger"))
+        val lp = binding.playerPopupHost.playerPopupPanelContainer.layoutParams as FrameLayout.LayoutParams
+        assertTrue("Expected Stream volume popup anchored near top controls, got topMargin=${lp.topMargin}", lp.topMargin < 400)
+        ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback").handleOnBackPressed()
+        idle(250)
+        assertTrue(binding.playerControls.menu.isFocused)
+    }
+
     @Test fun `remote input refreshes idle timeout and Back hides controls before minimize`() {
         val (fragment, binding) = player()
         reveal(fragment)
@@ -714,6 +735,8 @@ class PlayerTvRemoteTest {
         fragment.showVolumeOverlay()
         measure(binding.root, 960, 540)
         idle(250)
+        val expectedTrigger = if (quickControlVisible) binding.playerControls.volume else binding.playerControls.menu
+        assertSame(expectedTrigger, ReflectionHelpers.getField<View?>(fragment, "activePopupTrigger"))
         assertTrue("Opening a popup must move remote focus into its content", binding.playerPopupHost.playerPopupPanelContainer.hasFocus())
 
         ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback").handleOnBackPressed()

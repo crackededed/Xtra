@@ -3093,9 +3093,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             },
             onDismissRequested = { hidePlayerPopup() },
         ).also { it.bind() }
+        val trigger = binding.playerControls.let {
+            if (activePlayerPopup == PlayerPopupType.MORE || !it.volume.isVisible) it.menu else it.volume
+        }
         showPlayerPopup(
             type = PlayerPopupType.VOLUME,
-            trigger = binding.playerControls.volume,
+            trigger = trigger,
             content = popupBinding.root,
             panelWidth = panelWidth,
         )
