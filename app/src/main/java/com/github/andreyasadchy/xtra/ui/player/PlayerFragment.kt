@@ -4547,6 +4547,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private fun vodDurationMs(args: Bundle): Long {
+        val playerDurationMs = getDuration().takeIf { it > 0L } ?: 0L
+        val metadataDurationMs = args.getInt(KEY_DURATION_SECONDS, 0).coerceAtLeast(0).toLong() * 1000L
+        return maxOf(playerDurationMs, metadataDurationMs)
+    }
+
     private fun tryShowPendingVodResumePrompt() {
         val remoteSeconds = pendingVodResumeSeconds ?: return
         val args = arguments ?: return
@@ -4574,7 +4580,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         // A slow Twitch read must not replace the menu or dialog a viewer is using on TV.
         if (requireContext().isTelevision() && (activePlayerPopup != null || !binding.root.hasWindowFocus())) return
         val currentMs = getCurrentPosition() ?: 0L
-        val durationMs = getDuration().takeIf { it > 0L } ?: 0L
+        val durationMs = vodDurationMs(args)
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
         val targetMs = VodResumePolicy.promptTargetMs(
             remoteSeconds = remoteSeconds,
@@ -4696,7 +4702,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (!TwitchVodResumeConsent(requireContext().tokenPrefs()).canWrite(account.id)) return
         val succeededRead = (viewModel.vodResumeReadState.value as? PlayerViewModel.VodResumeReadState.Succeeded)
             ?.takeIf { it.videoId == videoId && it.accountId == account.id }
-        val durationMs = getDuration().takeIf { it > 0L } ?: 0L
+        val durationMs = vodDurationMs(args)
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
         val targetSeconds = VodResumePolicy.normalizeWriteSeconds(positionMs, durationMs, isProcessing)
         val storedBaseline = VodResumePolicy.getRemoteBaselineSeconds(args)

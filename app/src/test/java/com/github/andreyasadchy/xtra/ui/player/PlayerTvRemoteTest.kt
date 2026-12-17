@@ -304,6 +304,86 @@ class PlayerTvRemoteTest {
         }
     }
 
+    @Test fun `transient short player duration does not suppress Twitch resume prompt or clamp writes`() {
+        val accounts = context.tokenPrefs()
+        accounts.edit {
+            putString(C.USER_ID, "42")
+            putString(C.PLAYER_TWITCH_VOD_RESUME, "42")
+            putBoolean(C.PLAYER_TWITCH_VOD_RESUME_WRITE, true)
+        }
+        try {
+            val (fragment, binding) = player()
+            val args = Bundle().apply {
+                putString("videoId", "2959811934")
+                putInt("durationSeconds", 49_445)
+                putString("thumbnail", "https://static-cdn.jtvnw.net/cf_vods/thumb0-1280x720.jpg")
+            }
+            VodResumePolicy.resolveAndPersistEligibility(
+                arguments = args,
+                isOnlineVod = true,
+                isLiveRewind = false,
+                useVideoPositions = true,
+                ignoreSavedPosition = false,
+                explicitOffsetMs = -1L,
+                videoId = "2959811934",
+            )
+            VodResumePolicy.markReadSucceeded(args, "42")
+            Mockito.doReturn(args).`when`(fragment).arguments
+            Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+            Mockito.doReturn(activity.get().lifecycle).`when`(fragment).lifecycle
+            Mockito.doReturn(true).`when`(fragment).isAdded
+            Mockito.doReturn(9_000L).`when`(fragment).getCurrentPosition()
+            // Twitch VoDs frequently report a transient 30 s HLS window before the full manifest resolves.
+            Mockito.doReturn(30_000L).`when`(fragment).getDuration()
+            val model = Mockito.mock(PlayerViewModel::class.java)
+            Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+            Mockito.doReturn(
+                MutableStateFlow<PlayerViewModel.VodResumeReadState>(
+                    PlayerViewModel.VodResumeReadState.Succeeded(
+                        videoId = "2959811934",
+                        accountId = "42",
+                        remoteSeconds = 4L,
+                    )
+                )
+            ).`when`(model).vodResumeReadState
+            val sync = Mockito.mock(com.github.andreyasadchy.xtra.repository.TwitchVodResumeSync::class.java)
+            val account = com.github.andreyasadchy.xtra.repository.TwitchVodResumeRepository.Account("42", mapOf("Authorization" to "OAuth x"))
+            val expectedWrite = com.github.andreyasadchy.xtra.repository.TwitchVodResumeSync.WriteRequest(
+                account = account,
+                videoId = "2959811934",
+                seconds = 30L,
+            )
+            Mockito.doReturn(account).`when`(sync).snapshotAccount()
+            Mockito.doReturn(null).`when`(sync).acceptedBaselineSeconds("42", "2959811934")
+            Mockito.doReturn(true).`when`(sync).enqueueWrite(expectedWrite)
+            ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+            ReflectionHelpers.setField(fragment, "twitchVodResumeSync", sync)
+            ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+            ReflectionHelpers.setField(fragment, "pendingVodResumeSeconds", 49L)
+
+            activity.windowFocusChanged(true)
+            invoke(fragment, "tryShowPendingVodResumePrompt")
+            measure(binding.root, 960, 540)
+            idle(250)
+            assertNotNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+            assertFalse(VodResumePolicy.isPromptHandled(args))
+
+            val maybeWrite = PlayerFragment::class.java.getDeclaredMethod(
+                "maybeWriteTwitchVodResume",
+                java.lang.Long.TYPE,
+                VodResumeWriteTrigger::class.java,
+            ).apply { isAccessible = true }
+            maybeWrite.invoke(fragment, 30_000L, VodResumeWriteTrigger.CLOSE_OR_STOP)
+            Mockito.verify(sync).enqueueWrite(expectedWrite)
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(C.PLAYER_TWITCH_VOD_RESUME)
+                remove(C.PLAYER_TWITCH_VOD_RESUME_WRITE)
+            }
+        }
+    }
+
     @Test fun `foreign TV checkpoint save does not write Room positions or overwrite another account`() {
         val accounts = context.tokenPrefs()
         val store = TvResumeStore(accounts)
