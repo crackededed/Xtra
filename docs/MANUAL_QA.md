@@ -15,6 +15,32 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### TV Continue Watching (candidate, required)
+
+- [ ] On TV using the default Media3 player with local video positions enabled, watch part of an online VoD with
+  known duration, close the player and cold-start. The selected tab still has
+  focus. Resume above the rail shows no title, image or progress, including in
+  accessibility output. Check all five tabs, overscan and large text.
+- [ ] From any tab press Left (Right in RTL), then Select. Also try Up from
+  the first tab. Check the local position, then repeat with read-only Twitch
+  sync, separate updates and Spoiler Shield. No metadata lookup before Select.
+- [ ] While loading, press Back to refocus the selected tab or move into content.
+  No late playback or twin player. Try repeated Select, poor connectivity and
+  an unavailable VoD. The tab should stay selected and retry should work.
+- [ ] Check guest, sign-in, account switch (including back), sign-out, cleared
+  positions, disabled position saving, finished, explicit timestamp, live
+  rewind, clip, download and no visible tabs. No cross-account shortcut.
+- [ ] Use two accounts with different local checkpoints for the same VoD.
+  A delayed save or retained source from the outgoing account must not alter
+  the new account’s start position. Repeat with a slow controller/playlist,
+  restored activity, and Cancel or Back. Clear saved positions or select a
+  legacy player while a lookup is pending: no late playback. The shortcut is
+  intentionally hidden for platform MediaPlayer and the legacy ExoPlayer
+  debug backend; their ordinary browsing and playback resume are unchanged.
+- [ ] Verify ordinary phone/tablet layout and deep links; live and VoD playback,
+  switching, close/reopen, minimize/restore, background/PiP, speed, quality,
+  seek gestures and floating chat. No shortcut during existing playback.
+
 ### 1.8.0 signed release candidate
 
 Record the frozen SHA, workflow run, APK SHA-256, devices and results in the
@@ -59,6 +85,27 @@ upgrade. Repeat the affected checks after any candidate change.
   restore, close and reopen, PiP and background audio, speed, quality labels
   after audio/chat-only modes, brightness, volume, seek and zoom gestures, and
   floating chat. Verify the FOSS build omits Google features and the updater.
+
+### 1.8.x VoD progress regression checks (phone and Android TV)
+
+- [ ] With local progress at 100s and Twitch at 600s, open Videos, Bookmarks,
+  and a plain shared VoD link in turn. Each should retain local progress and
+  offer Resume when read sync is on. Repeat with sync off (local only).
+  Links with `?t=0s` or `?tt_medium=share&t=2m` and Clip → Watch Video must use
+  the explicit position and trigger neither a Twitch read nor a write.
+- [ ] Start with Twitch 15s ahead. Let playback pass the target before pressing
+  Resume on TV, or seek past it before tapping on a phone. Playback must not
+  rewind. Test TV Back, focus return and timeout, phone Dismiss, PiP, rotation,
+  spoiler protection and consent removal before accepting. While a read is
+  pending, open More → Volume. Its D-pad focus must stay put. After dismissal
+  the offer should appear only if Twitch is still at least 15s ahead.
+- [ ] Enable uploads on a test account. Pause at 600s and let the update settle.
+  Restore the player's saved task after OS process death (not just rotation).
+  Seek back to 300s and close before the new read completes, also while offline.
+  The 600s position must survive. Reopen online, verify a fresh read and a
+  forward-only update. Switching account must not expose another account's prompt.
+- [ ] Also run the shared playback, controls, stream switching, floating chat,
+  minimize/restore and close/reopen checks above on the actual candidate.
 
 ### 1.7.2 signed release candidate
 
@@ -707,6 +754,20 @@ behavior remain unverified; emulator results are recorded separately in
   and tabs remain available and leave room for video cards.
 - [ ] Live/VoD controls: reveal with D-pad, play/pause, seek, quality, speed,
   volume, More, popup Back/focus restoration; keyboard slider changes persist.
+- [ ] Phone and TV: enable Quality in More and hide the quick quality gear. Open
+  More during startup on a slow connection and select Quality. If qualities are
+  not ready, the menu and focus stay put with an unavailable message. Once
+  options arrive, select Quality without reopening More. Back returns focus to
+  More on TV. After a reload, stale quality labels must disappear. During Cast,
+  selecting Quality still explains that the receiver manages it.
+- [ ] Stream volume (#164), phone and TV: start muted, confirm the crossed speaker
+  before opening the slider, then move through 1/29/49/50/100% with touch or D-pad.
+  Check low/full speaker at 49/50%, mute and restore 29%, hold a drag over 1.5 s,
+  then release and verify dismissal and focus. TalkBack should report the current
+  state on the trigger and the next action on the toggle. Device volume must not
+  change this icon. Recheck after switching live streams, opening a VoD, changing
+  quality/speed, minimizing/restoring, PiP/background, and closing/reopening;
+  verify gestures and floating chat. Repeat with the quick control hidden via More.
 - [ ] Minimize, focus/restore mini-player, close/reopen, stream switching,
   PiP/background and chat controls. No focus reaches covered browse content.
 - [ ] Phone/tablet gestures and floating-chat interaction remain regression areas.

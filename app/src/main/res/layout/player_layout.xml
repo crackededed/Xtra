@@ -321,6 +321,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="@android:color/transparent"
+            android:contentDescription="@string/stream_volume"
             android:src="@drawable/baseline_volume_up_black_24"
             android:visibility="gone"
             app:tint="@android:color/white"

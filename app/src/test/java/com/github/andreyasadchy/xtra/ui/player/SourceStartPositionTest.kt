@@ -57,6 +57,17 @@ class SourceStartPositionTest {
         assertEquals(600_000L, local().currentPosition)
     }
 
+    @Test fun `same-ID retained A position cannot override B TV checkpoint`() = withSession { bridge, session, local ->
+        val source = ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context))
+        assertTrue(bridge.handoff.setSource(bridge.player, source, item, 45_000L))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(45_000L, local().currentPosition)
+        val position = videoSourceStartPosition(7_000L, true, { session.currentPosition }, { 45_000L })
+        assertTrue(bridge.handoff.setSource(bridge.player, source, item, position))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(7_000L, local().currentPosition)
+    }
+
     @Test fun `download resume and quality swaps keep position through the session player`() = withSession { _, session, local ->
         session.setMediaItem(item, 600_000)
         session.prepare()

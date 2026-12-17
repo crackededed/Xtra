@@ -4,6 +4,20 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-17
+
+### Added
+- Android TV navigation rail has a local, account-scoped **Resume** (Continue Watching) shortcut for the default Media3 player, without titles, thumbnails, or spoiler-revealing progress.
+
+### Fixed
+- Stream volume controls now show the active volume level icon and TalkBack state, preserve exact slider levels across mute/unmute, touch drags, and cold reopen without flashing 100%, and anchor **More → Stream volume** near the player menu when the quick button is hidden (#164).
+- **More → Quality** stays open until stream quality options finish loading.
+- Twitch VoD resume sync respects saved progress and explicit `?t=` links (including `?t=0`), defers late TV prompts behind open menus or dialogs, handles transient 30-second HLS startup durations without suppressing prompts or clamping writes, and clears failed VoD deep links so later links still open.
+- Switching accounts or discarding a foreign Android TV resume player closes stale playback sessions cleanly without leaking progress or background audio.
+
+### Release metadata
+- Version 1.8.1 uses version code 23 and keeps database version 36. See the [release notes](docs/release-notes/1.8.1.md) for limitations and upgrade guidance.
+
 ## [1.8.0] - 2026-12-11
 
 ### Added

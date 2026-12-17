@@ -139,6 +139,7 @@
     <string name="api_gql_client_id">ID client GQL</string>
     <string name="playback_speed">Velocità di riproduzione</string>
     <string name="quality">Qualità</string>
+    <string name="quality_options_unavailable">Opzioni di qualità non disponibili al momento.</string>
     <string name="saved_value">Valore salvato</string>
     <string name="video_type_archive">Trasmissione passata</string>
     <string name="video_type_highlight">Evidenziatura</string>
@@ -414,6 +415,10 @@
     <string name="viewer_list">Elenco spettatori</string>
     <string name="disconnect_chat">Disconnetti dalla chat</string>
     <string name="volume">Volume</string>
+    <string name="stream_volume">Volume dello stream</string>
+    <string name="mute_stream">Disattiva l\'audio dello stream</string>
+    <string name="unmute_stream">Riattiva l\'audio dello stream</string>
+    <string name="gesture_feedback_muted">Audio disattivato</string>
     <string name="aspect_ratio">Rapporto d\'aspetto</string>
     <string name="player_menu">Menu del lettore</string>
     <string name="restart_player">Riavvia lettore</string>
@@ -727,4 +732,6 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">Chiudi</string>
+    <string name="tv_continue_watching">Riprendi la visione dell’ultimo video</string>
+    <string name="tv_resume_failed">Impossibile riprendere la visione. Controlla la connessione o prova con un altro video.</string>
 </resources>

@@ -128,6 +128,7 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
     private lateinit var navController: NavController
     private var tvNavigation: TvNavigationFocus? = null
+    private var tvContinueWatching: TvContinueWatching? = null
     private val tvNavigationBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             tvNavigation?.focusNavigation()
@@ -357,20 +358,15 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.video.collectLatest { pair ->
-                    val video = pair?.first
-                    val offset = pair?.second
-                    if (video != null) {
-                        if (!video.id.isNullOrBlank()) {
+                    if (pair != null) {
+                        val video = pair.first
+                        val offset = pair.second
+                        if (video != null && !video.id.isNullOrBlank()) {
                             playerFragment?.let {
                                 it.minimize()
                                 closePlayer(it)
                             }
-                            startVideo(video, offset, offset != null)
-                            if (prefs.getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) {
-                                video.id.toLongOrNull()?.let { id ->
-                                    viewModel.savePosition(id, offset ?: 0)
-                                }
-                            }
+                            startVideo(video, offset)
                         }
                         viewModel.video.value = null
                     }
@@ -541,6 +537,14 @@ class MainActivity : AppCompatActivity() {
             },
             fallbackRoot = { screen()?.view?.findViewById<View>(R.id.appBar) },
         ).also { navigation ->
+            if (binding.tvNavRailContainer.isVisible) {
+                tvContinueWatching = TvContinueWatching(
+                    navigation, lifecycleScope, tokenPrefs(), prefs,
+                    canOpen = { playerFragment == null && !supportFragmentManager.isStateSaved && !isFinishing },
+                    fetch = viewModel::fetchTvVideo,
+                    open = ::startTvResume,
+                ).also { lifecycle.addObserver(it) }
+            }
             navView.post {
                 navigation.prepareContent()
                 navigation.install()
@@ -569,13 +573,18 @@ class MainActivity : AppCompatActivity() {
         } == true
         val keyboardVisible = ViewCompat.getRootWindowInsets(binding.root)
             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        tvNavigationBack.isEnabled = atRoot && navView.isVisible &&
+        tvNavigationBack.isEnabled = (atRoot || navigation.isResumeFocused()) && navView.isVisible &&
             !navigation.isNavigationFocused() && playerFragment?.isMaximized != true && !keyboardVisible
     }
 
     override fun onResume() {
         super.onResume()
         restorePlayerFragment()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) playerFragment?.onHostWindowFocusChanged(true)
     }
 
     override fun onDestroy() {
@@ -670,12 +679,10 @@ class MainActivity : AppCompatActivity() {
                 if (url != null) {
                     when {
                         url.contains("twitch.tv/videos/") -> {
-                            val id = url.substringAfter("twitch.tv/videos/").takeIf { it.isNotBlank() }?.let { it.substringBefore("?", it.substringBefore("/")) }
-                            val offset = url.substringAfter("?t=", "").takeIf { it.isNotBlank() }?.let { TwitchApiHelper.getDuration(it).toLong() * 1000 }
-                            if (!id.isNullOrBlank()) {
+                            parseVideoLink(url)?.let { link ->
                                 viewModel.loadVideo(
-                                    id,
-                                    offset,
+                                    link.id,
+                                    link.offsetMs,
                                     prefs.getString(C.NETWORK_LIBRARY, "OkHttp"),
                                     TwitchApiHelper.getGQLHeaders(this),
                                     TwitchApiHelper.getHelixHeaders(this),
@@ -832,8 +839,21 @@ class MainActivity : AppCompatActivity() {
         return startPlayer(fragment)
     }
 
-    fun startVideo(video: Video, offset: Long?, ignoreSavedPosition: Boolean = false) {
-        startPlayer(createVideoPlayer(video, offset, ignoreSavedPosition))
+    /** Only explicit timestamps bypass saved progress. The player reads local history itself. */
+    fun startVideo(video: Video, offset: Long? = null) {
+        startPlayer(createVideoPlayer(video, offset, ignoreSavedPosition = offset != null))
+    }
+
+    private fun startTvResume(video: Video, checkpoint: TvResumeMarker) {
+        if (playerFragment != null || supportFragmentManager.isStateSaved ||
+            !TvResumeStore.supportsPlayer(prefs) || TvResumeStore(tokenPrefs()).current() != checkpoint
+        ) return
+        val player = Media3Fragment.newInstance(video, null, false)
+        player.requireArguments().apply {
+            putString(TvResumeStore.ARG_OWNER, checkpoint.owner)
+            putBoolean(TvResumeStore.ARG_USE_CHECKPOINT, true)
+        }
+        startPlayer(player)
     }
 
     private fun createVideoPlayer(video: Video, offset: Long?, ignoreSavedPosition: Boolean): PlayerFragment =
@@ -959,7 +979,7 @@ class MainActivity : AppCompatActivity() {
      * Removes a player without closing service media: a rejected start's, which belongs to
      * something else, or one the user stopped casting outside the player, which is already closed.
      */
-    internal fun discardRejectedPlayer(sourceFragment: Media3Fragment) {
+    internal fun discardRejectedPlayer(sourceFragment: PlayerFragment) {
         lifecycleScope.launch {
             withResumed { removePlayer(sourceFragment, closeSession = false) }
         }
@@ -989,12 +1009,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restorePlayerFragment() {
-        if (playerFragment == null) {
-            playerFragment = supportFragmentManager.findFragmentById(R.id.playerContainer) as? PlayerFragment
-        } else {
-            if (viewModel.isPlayerOpened && playerFragment?.secondViewIsHidden() == true && prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)) {
-                playerFragment?.maximize()
+        val existing = playerFragment
+        val player = existing ?: supportFragmentManager.findFragmentById(R.id.playerContainer) as? PlayerFragment
+        playerFragment = player
+        val args = player?.arguments
+        if (player != null && args?.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) == true &&
+            args.getString(TvResumeStore.ARG_OWNER) != TvResumeStore(tokenPrefs()).owner
+        ) {
+            player.view?.visibility = View.GONE
+            lifecycleScope.launch {
+                withResumed { removePlayer(player, closeSession = true) }
             }
+        } else if (existing != null && viewModel.isPlayerOpened && existing.secondViewIsHidden() == true &&
+            prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)
+        ) {
+            existing.maximize()
         }
         updateCastStrip()
     }
@@ -1002,6 +1031,7 @@ class MainActivity : AppCompatActivity() {
     /** The minimized player already shows a Cast session; the strip is for when none is open. */
     private fun updateCastStrip() {
         if (::castStrip.isInitialized) castStrip.setAllowed(playerFragment == null)
+        tvContinueWatching?.refresh()
     }
 
     fun setSleepTimer(duration: Long) {

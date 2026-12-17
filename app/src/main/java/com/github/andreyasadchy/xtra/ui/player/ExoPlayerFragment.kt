@@ -82,6 +82,10 @@ class ExoPlayerFragment : PlayerFragment() {
                     player?.setVideoSurfaceView(binding.playerSurface)
                     val listener = object : Player.Listener {
 
+                        override fun onVolumeChanged(volume: Float) {
+                            updateStreamVolumeUi(volume)
+                        }
+
                         override fun onPlaybackStateChanged(playbackState: Int) {
                             if (playbackState == Player.STATE_READY) markLiveRewindReady()
                             binding.bufferingIndicator.isVisible = playbackState == Player.STATE_BUFFERING
@@ -376,6 +380,7 @@ class ExoPlayerFragment : PlayerFragment() {
                         }
                     }
                     player?.addListener(listener)
+                    player?.let { updateStreamVolumeUi(it.volume) }
                     playerListener = listener
                     if (viewModel.restoreQuality) {
                         viewModel.restoreQuality = false

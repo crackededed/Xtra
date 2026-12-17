@@ -19,12 +19,16 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.viewpager2.widget.ViewPager2
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.model.ui.Video
 import com.github.andreyasadchy.xtra.ui.UiTestRender
+import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.ui.stats.StatsCardType
 import com.github.andreyasadchy.xtra.ui.stats.StatsDashboardAdapter
 import com.github.andreyasadchy.xtra.ui.stats.StatsDashboardItem
@@ -36,6 +40,11 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -526,6 +535,146 @@ class TvNavigationFocusTest {
         assertTrue(fixture.item(R.id.rootTopFragment).isFocused)
         assertTrue(fixture.root.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
         assertTrue(fixture.first.isFocused)
+    }
+
+    @Test fun `resume is an action above the rail, not a destination, in both directions`() {
+        for (rtl in listOf(false, true)) {
+            val f = fixture(useRail = true)
+            if (rtl) {
+                f.root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+                f.navBar.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            f.navBar.selectedItemId = R.id.rootTopFragment
+            assertTrue(f.helper.focusNavigation())
+            val resume = f.helper.installResumeAction()
+            resume.visibility = View.VISIBLE
+            f.measure()
+            assertTrue(f.item(R.id.rootTopFragment).isFocused)
+            f.press(if (rtl) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+            assertFullyVisible(resume)
+            assertTrue(f.helper.isResumeFocused())
+            assertFalse("Back should return to the selected tab", f.helper.isNavigationFocused())
+            f.press(KeyEvent.KEYCODE_DPAD_UP)
+            assertTrue(resume.hasFocus())
+            f.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertTrue(f.item(R.id.savedPagerFragment).isFocused)
+            f.press(KeyEvent.KEYCODE_DPAD_UP)
+            assertTrue(resume.hasFocus())
+            sendRemoteKey(resume, if (rtl) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertTrue(f.first.hasFocus())
+            assertEquals(R.id.rootTopFragment, f.navBar.selectedItemId)
+        }
+    }
+
+    @Test fun `resume stays local until Select and Back or account changes discard late replies`() {
+        val f = fixture(useRail = true)
+        val accounts = f.root.context.getSharedPreferences("tvAccounts", Context.MODE_PRIVATE)
+        val settings = f.root.context.getSharedPreferences("tvSettings", Context.MODE_PRIVATE)
+        val store = TvResumeStore(accounts)
+        TvResumeStore.watchAccount(accounts)
+        accounts.edit().putString(C.USER_ID, "11").apply()
+        store.save("11", 22L, 300, 1234L, eligible = true)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        var pending = CompletableDeferred<Video?>()
+        var fetches = 0
+        val opened = mutableListOf<String?>()
+        val controller = TvContinueWatching(
+            f.helper, scope, accounts, settings, canOpen = { true },
+            fetch = { fetches++; pending.await() }, open = { video, checkpoint ->
+                val seed = store.automaticPosition(checkpoint.owner, video.id, video.durationSeconds ?: 0)
+                assertEquals(checkpoint.positionMs, seed)
+                opened += video.id
+            },
+        )
+        val button = (f.navBar as NavigationRailView).headerView as TextView
+        try {
+            controller.onResume(owner)
+            f.measure()
+            f.navBar.selectedItemId = R.id.rootTopFragment
+            assertTrue(f.helper.focusNavigation())
+            assertTrue(button.isShown)
+            assertEquals(button.context.getString(R.string.tv_continue_watching), button.contentDescription)
+            assertEquals(0, fetches)
+            f.press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertTrue(button.hasFocus())
+            sendRemoteKey(button, KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(1, fetches)
+            button.performClick()
+            assertEquals("repeated presses must not duplicate requests", 1, fetches)
+            assertTrue(f.helper.focusNavigation()) // The activity's Back action.
+            pending.complete(Video(id = "22", durationSeconds = 300))
+            assertTrue(opened.isEmpty())
+
+            pending = CompletableDeferred()
+            f.press(KeyEvent.KEYCODE_DPAD_LEFT)
+            button.performClick()
+            accounts.edit().putString(C.USER_ID, "33").apply()
+            pending.complete(Video(id = "22", durationSeconds = 300))
+            assertTrue(opened.isEmpty())
+            assertFalse(button.isShown)
+            assertTrue(f.item(R.id.rootTopFragment).isFocused)
+
+            // Switching back must not resurrect the previous account's marker over a shared row.
+            accounts.edit().putString(C.USER_ID, "11").apply()
+            assertFalse(button.isShown)
+            store.save("11", 22L, 300, 1234L, eligible = true)
+            f.measure()
+            f.press(KeyEvent.KEYCODE_DPAD_LEFT)
+            button.performClick()
+            assertEquals(listOf("22"), opened)
+            store.save("11", 22L, 300, 300_000L, eligible = true)
+            assertFalse(button.isShown)
+            store.save("11", 22L, 300, 12L, eligible = true)
+            assertTrue(button.isShown)
+            settings.edit().putBoolean(C.PLAYER_USE_VIDEOPOSITIONS, false).apply()
+            assertFalse(button.isShown)
+            settings.edit().putBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true).apply()
+            store.clear()
+            assertFalse(button.isShown)
+        } finally {
+            controller.onPause(owner)
+            scope.cancel()
+        }
+    }
+
+    @Test fun `switching to a legacy backend cancels pending automatic resume`() {
+        val f = fixture(useRail = true)
+        val accounts = f.root.context.getSharedPreferences("legacyTvAccounts", Context.MODE_PRIVATE)
+        val settings = f.root.context.getSharedPreferences("legacyTvSettings", Context.MODE_PRIVATE)
+        val store = TvResumeStore(accounts)
+        store.save(store.owner, 22L, 300, 1234L, eligible = true)
+        var pending = CompletableDeferred<Video?>()
+        var opened = 0
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        val controller = TvContinueWatching(
+            f.helper, scope, accounts, settings, canOpen = { true },
+            fetch = { pending.await() }, open = { _, _ -> opened++ },
+        )
+        val button = (f.navBar as NavigationRailView).headerView as TextView
+        try {
+            controller.onResume(owner)
+            for ((key, switch) in listOf(
+                C.PLAYER to { settings.edit().putString(C.PLAYER, "MediaPlayer").apply() },
+                C.DEBUG_USE_CUSTOM_PLAYBACK_SERVICE to { settings.edit().putBoolean(C.DEBUG_USE_CUSTOM_PLAYBACK_SERVICE, true).apply() },
+            )) {
+                f.measure()
+                assertTrue(button.isShown)
+                assertTrue(f.helper.focusNavigation())
+                f.press(KeyEvent.KEYCODE_DPAD_LEFT)
+                assertTrue(button.performClick())
+                switch()
+                pending.complete(Video(id = "22", durationSeconds = 300))
+                assertEquals(0, opened)
+                assertFalse(button.isShown)
+                settings.edit().remove(key).apply()
+                pending = CompletableDeferred()
+            }
+        } finally {
+            controller.onPause(owner)
+            scope.cancel()
+        }
     }
 
     private fun fixture(theme: Int = R.style.BaseDarkTheme, useRail: Boolean = false): Fixture {

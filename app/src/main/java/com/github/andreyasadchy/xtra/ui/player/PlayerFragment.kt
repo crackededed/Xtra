@@ -113,6 +113,7 @@ import com.github.andreyasadchy.xtra.ui.login.ClipAuthorization
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.login.RevokeTarget
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.addWindowGlobalLayoutListener
@@ -1218,6 +1219,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     override fun onCreate(savedInstanceState: Bundle?) {
         videoType = requireArguments().getString(KEY_TYPE)
+        // Keep the original account across recreation; never re-label a late save after sign-out.
+        if (videoType == VIDEO && requireContext().isTelevision() &&
+            !requireArguments().containsKey(TvResumeStore.ARG_OWNER)
+        ) {
+            requireArguments().putString(TvResumeStore.ARG_OWNER, TvResumeStore(requireContext().tokenPrefs()).owner)
+        }
         if (videoType == OFFLINE_VIDEO) {
             enableNetworkCheck = false
         }
@@ -1819,6 +1826,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
                 if (requireContext().prefs().getBoolean(C.PLAYER_VOLUMEBUTTON, true)) {
                     volume.visibility = View.VISIBLE
+                    updateStreamVolumeUi(currentStreamVolume())
                     volume.setOnClickListener {
                         if (activePlayerPopup == PlayerPopupType.VOLUME) hideVolumeOverlay() else showVolumeOverlay()
                     }
@@ -2113,7 +2121,6 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                         animatedPreviewURL = requireArguments().getString(KEY_VIDEO_ANIMATED_PREVIEW),
                                     ),
                                     offset,
-                                    true
                                 )
                             }
                         }
@@ -2474,7 +2481,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             return
         }
         if (!isMaximized) return
-        val qualities = viewModel.qualities?.takeIf { it.isNotEmpty() } ?: return
+        val qualities = viewModel.qualities?.takeIf { it.isNotEmpty() }
+        if (qualities == null) {
+            Toast.makeText(requireContext(), R.string.quality_options_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         val panelWidth = PlayerPopupPolicy.panelWidthPx(
             binding.playerLayout.width,
             resources.displayMetrics.density,
@@ -2485,7 +2496,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             binding.playerPopupHost.playerPopupPanelContainer,
             false,
         )
-        val trigger = binding.playerControls.quality
+        val trigger = binding.playerControls.let {
+            if (activePlayerPopup == PlayerPopupType.MORE) it.menu else it.quality
+        }
         // Bind before showing: the host measures the finished grid to place
         // the panel before its first frame is drawn.
         val binder = PlayerQualityPopupBinder(
@@ -2578,7 +2591,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             binding.playerPopupHost.playerPopupPanelContainer,
             false,
         )
-        val currentQuality = getQualityMap()?.entries?.find { it.value == viewModel.quality }?.key
+        val currentQuality = currentQualityLabel()
         val currentSpeed = getCurrentSpeed()?.let { speed ->
             requireContext().prefs()
                 .getString(C.PLAYER_SPEED_LIST, "0.25\n0.5\n0.75\n1.0\n1.25\n1.5\n1.75\n2.0\n3.0\n4.0\n8.0")
@@ -3000,6 +3013,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 if (context?.isTelevision() == true) {
                     val restored = trigger?.takeIf { it.isShown && it.isEnabled && it.isFocusable }?.requestFocus() == true
                     if (!restored) focusTvController()
+                    // Replacement and teardown skip focus restoration. Only a genuine close
+                    // may release a deferred prompt, and never over a newer popup.
+                    if (pendingVodResumeSeconds != null) {
+                        binding.root.post {
+                            if (_binding === binding && popupGeneration == generation && binding.root.hasWindowFocus()) {
+                                tryShowPendingVodResumePrompt()
+                            }
+                        }
+                    }
                 } else {
                     trigger?.requestFocus()
                 }
@@ -3031,9 +3053,24 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private fun currentStreamVolume(): Float =
+        getCurrentVolume() ?: (prefs.getInt(C.PLAYER_VOLUME, 100) / 100f)
+
+    // The trigger opens a slider, not a mute toggle. Its label stays stable while
+    // the icon and accessibility state follow playback, not Android device volume.
+    protected fun updateStreamVolumeUi(volume: Float) {
+        val button = _binding?.playerControls?.volume ?: return
+        val percent = PlayerVolumeOverlayState.percent(volume)
+        button.setImageResource(PlayerGestureFeedbackState.volumeIcon(percent))
+        val state = if (percent == 0) button.context.getString(R.string.gesture_feedback_muted) else "$percent%"
+        ViewCompat.setStateDescription(button, state)
+        activeVolumePopupBinder?.setPlaybackPercent(percent)
+    }
+
     fun showVolumeOverlay() {
         if (!isMaximized) return
-        val current = getCurrentVolume() ?: (prefs.getInt(C.PLAYER_VOLUME, 100) / 100f)
+        val current = currentStreamVolume()
+        updateStreamVolumeUi(current)
         val panelWidth = PlayerPopupPolicy.panelWidthPx(
             binding.playerLayout.width,
             resources.displayMetrics.density,
@@ -3050,12 +3087,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             state = volumeOverlayState,
             initialValue = current,
             dismissDelayMs = VOLUME_OVERLAY_DISMISS_MS,
-            onVolumeChanged = ::changeVolume,
+            onVolumeChanged = { volume ->
+                updateStreamVolumeUi(volume)
+                changeVolume(volume)
+            },
             onDismissRequested = { hidePlayerPopup() },
         ).also { it.bind() }
+        val trigger = binding.playerControls.let {
+            if (activePlayerPopup == PlayerPopupType.MORE || !it.volume.isVisible) it.menu else it.volume
+        }
         showPlayerPopup(
             type = PlayerPopupType.VOLUME,
-            trigger = binding.playerControls.volume,
+            trigger = trigger,
             content = popupBinding.root,
             panelWidth = panelWidth,
         )
@@ -4085,6 +4128,17 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private fun tvContinueWatchingPosition(): Long? {
+        val ctx = requireContext()
+        if (!TvResumeStore.supportsPlayer(ctx.prefs()) ||
+            !ctx.prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)
+        ) return null
+        val args = requireArguments()
+        return TvResumeStore(ctx.tokenPrefs()).automaticPosition(
+            args.getString(TvResumeStore.ARG_OWNER), args.getString(KEY_VIDEO_ID), args.getInt(KEY_DURATION_SECONDS),
+        )
+    }
+
     protected fun startPlayer() {
         viewModel.started = true
         if (videoType == VIDEO && liveRewindOrigin() != null) {
@@ -4129,6 +4183,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 val usePositions = requireContext().prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)
                 val ignoreSavedPosition = requireArguments().getBoolean(KEY_IGNORE_SAVED_POSITION)
                 val explicitOffset = requireArguments().getLong(KEY_OFFSET, -1L)
+                val args = requireArguments()
+                val usesTvCheckpoint = args.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT)
+                val tvPosition = if (usesTvCheckpoint) {
+                    tvContinueWatchingPosition() ?: run {
+                        // Do not reopen an old shortcut that no longer belongs to this account.
+                        (activity as? MainActivity)?.discardRejectedPlayer(this)
+                        return
+                    }
+                } else null
                 val vodResumeEligible = VodResumePolicy.resolveAndPersistEligibility(
                     arguments = requireArguments(),
                     isOnlineVod = true,
@@ -4139,15 +4202,21 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     videoId = videoIdStr,
                 )
                 val currentAccountId = twitchVodResumeSync.snapshotAccount()?.id
-                if (vodResumeEligible &&
+                // The ViewModel deduplicates reads across rotation. After process death its
+                // accepted/uncertain write history is gone, so refresh before allowing uploads.
+                if (vodResumeEligible && usePositions &&
                     videoIdStr != null &&
                     currentAccountId != null &&
-                    TwitchVodResumeConsent(requireContext().tokenPrefs()).canRead(currentAccountId) &&
-                    !VodResumePolicy.isReadSucceededFor(requireArguments(), currentAccountId)
+                    TwitchVodResumeConsent(requireContext().tokenPrefs()).canRead(currentAccountId)
                 ) {
                     viewModel.startTwitchVodResumeRead(twitchVodResumeSync, videoIdStr)
                 }
-                if (usePositions) {
+                if (tvPosition != null) {
+                    // Treat this as automatic resume for Twitch consent, not an explicit
+                    // timestamp. The legacy shared row can be changed by an outgoing session.
+                    val skipAccessToken = (requireContext().prefs().getString(C.TOKEN_SKIP_VIDEO_ACCESS_TOKEN, "2")?.toIntOrNull() ?: 2) <= 1
+                    playVideo(skipAccessToken, tvPosition)
+                } else if (usePositions) {
                     val id = videoIdStr?.toLongOrNull()
                     if (id != null) {
                         val explicitPosition = if (ignoreSavedPosition) {
@@ -4405,10 +4474,26 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     protected fun savePosition() {
         when (videoType) {
             VIDEO -> {
+                val args = requireArguments()
+                if (args.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) &&
+                    args.getString(TvResumeStore.ARG_OWNER) != TvResumeStore(requireContext().tokenPrefs()).owner
+                ) return
                 if (requireContext().prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true)) {
-                    requireArguments().getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
+                    args.getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
                         getCurrentPosition()?.let { position ->
                             viewModel.saveVideoPosition(id, position)
+                            if (viewModel.loaded.value && requireContext().isTelevision() &&
+                                TvResumeStore.supportsPlayer(requireContext().prefs())
+                            ) {
+                                val durationSeconds = maxOf(
+                                    args.getInt(KEY_DURATION_SECONDS),
+                                    (getDuration() / 1000L).toInt().coerceAtLeast(0),
+                                )
+                                TvResumeStore(requireContext().tokenPrefs()).save(
+                                    args.getString(TvResumeStore.ARG_OWNER), id,
+                                    durationSeconds, position, VodResumePolicy.isEligible(args),
+                                )
+                            }
                             if (!suppressRemoteResumeOnClose) {
                                 maybeWriteTwitchVodResume(position, VodResumeWriteTrigger.CLOSE_OR_STOP)
                             }
@@ -4459,6 +4544,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         tryShowPendingVodResumePrompt()
     }
 
+    internal fun onHostWindowFocusChanged(hasFocus: Boolean) {
+        if (hasFocus && pendingVodResumeSeconds != null) {
+            tryShowPendingVodResumePrompt()
+        }
+    }
+
+    private fun vodDurationMs(args: Bundle): Long {
+        val playerDurationMs = getDuration().takeIf { it > 0L } ?: 0L
+        val metadataDurationMs = args.getInt(KEY_DURATION_SECONDS, 0).coerceAtLeast(0).toLong() * 1000L
+        return maxOf(playerDurationMs, metadataDurationMs)
+    }
+
     private fun tryShowPendingVodResumePrompt() {
         val remoteSeconds = pendingVodResumeSeconds ?: return
         val args = arguments ?: return
@@ -4483,8 +4580,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             pendingVodResumeSeconds = null
             return
         }
+        // A slow Twitch read must not replace the menu or dialog a viewer is using on TV.
+        if (requireContext().isTelevision() && (activePlayerPopup != null || !binding.root.hasWindowFocus())) return
         val currentMs = getCurrentPosition() ?: 0L
-        val durationMs = getDuration().takeIf { it > 0L } ?: 0L
+        val durationMs = vodDurationMs(args)
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
         val targetMs = VodResumePolicy.promptTargetMs(
             remoteSeconds = remoteSeconds,
@@ -4507,11 +4606,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
-    private fun acceptVodResume(remoteSeconds: Long, targetMs: Long) {
+    private fun acceptVodResume(targetMs: Long) {
         val args = arguments ?: return
         VodResumePolicy.markPromptHandled(args)
-        VodResumePolicy.setRemoteBaselineSeconds(args, remoteSeconds)
         pendingVodResumeSeconds = null
+        // The TV prompt can outlive the 15 s lead. A seek or fast playback can also
+        // overtake either prompt. Never jump backwards or use revoked account data.
+        val accountId = VodResumePolicy.readSucceededAccountId(args) ?: return
+        if (!TwitchVodResumeConsent(requireContext().tokenPrefs()).canRead(accountId) ||
+            !requireContext().prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true) ||
+            isVodSpoilerHidden() ||
+            !VodResumePolicy.isStillAhead(targetMs, getCurrentPosition())
+        ) return
         seek(targetMs)
         args.getString(KEY_VIDEO_ID)?.toLongOrNull()?.let { id ->
             viewModel.saveVideoPosition(id, targetMs)
@@ -4533,7 +4639,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             targetSeconds = remoteSeconds,
             onAccept = {
                 hidePlayerPopup(restoreFocus = true, animate = true)
-                acceptVodResume(remoteSeconds, targetMs)
+                acceptVodResume(targetMs)
             },
             onDismiss = {
                 arguments?.let(VodResumePolicy::markPromptHandled)
@@ -4560,7 +4666,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         )
         bannerBinding.vodResumeBannerAccept.setOnClickListener {
             dismissVodResumeTouchBanner(markHandled = true)
-            acceptVodResume(remoteSeconds, targetMs)
+            acceptVodResume(targetMs)
         }
         bannerBinding.vodResumeBannerDismiss.setOnClickListener {
             dismissVodResumeTouchBanner(markHandled = true)
@@ -4593,11 +4699,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (!VodResumePolicy.isEligible(args)) return
         val videoId = args.getString(KEY_VIDEO_ID) ?: return
         val account = twitchVodResumeSync.snapshotAccount() ?: return
+        if (args.getBoolean(TvResumeStore.ARG_USE_CHECKPOINT) &&
+            args.getString(TvResumeStore.ARG_OWNER) != account.id
+        ) return
         if (!TwitchVodResumeConsent(requireContext().tokenPrefs()).canWrite(account.id)) return
         val succeededRead = (viewModel.vodResumeReadState.value as? PlayerViewModel.VodResumeReadState.Succeeded)
             ?.takeIf { it.videoId == videoId && it.accountId == account.id }
-        val readSucceeded = VodResumePolicy.isReadSucceededFor(args, account.id) || succeededRead != null
-        val durationMs = getDuration().takeIf { it > 0L } ?: 0L
+        val durationMs = vodDurationMs(args)
         val isProcessing = VodResumePolicy.isProcessingVoD(args.getString(KEY_THUMBNAIL))
         val targetSeconds = VodResumePolicy.normalizeWriteSeconds(positionMs, durationMs, isProcessing)
         val storedBaseline = VodResumePolicy.getRemoteBaselineSeconds(args)
@@ -4607,7 +4715,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         val baseline = listOfNotNull(storedBaseline, readBaseline, syncBaseline).maxOrNull()
         val nowMs = System.currentTimeMillis()
         if (!VodResumePolicy.shouldDispatchWrite(
-                readSettled = readSucceeded,
+                readSettled = succeededRead != null,
                 targetSeconds = targetSeconds,
                 remoteBaselineSeconds = baseline,
                 trigger = trigger,

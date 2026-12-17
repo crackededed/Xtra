@@ -63,9 +63,11 @@ import com.github.andreyasadchy.xtra.player.lowlatency.OkHttpDataSource
 import com.github.andreyasadchy.xtra.repository.OfflineRepository
 import com.github.andreyasadchy.xtra.repository.PlayerRepository
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.BuildFeatures
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.Lazy
@@ -167,7 +169,9 @@ class PlaybackService : MediaSessionService() {
                 setHandleAudioBecomingNoisy(prefs().getBoolean(C.PLAYER_HANDLE_AUDIO_BECOMING_NOISY, true))
                 setSeekBackIncrementMs(prefs().getString(C.PLAYER_REWIND, "10000")?.toLongOrNull() ?: 10000)
                 setSeekForwardIncrementMs(prefs().getString(C.PLAYER_FORWARD, "10000")?.toLongOrNull() ?: 10000)
-            }.build()
+            }.build().apply {
+                volume = prefs().getInt(C.PLAYER_VOLUME, 100) / 100f
+            }
         })
         castBridge = bridge
         val player = bridge.player
@@ -275,6 +279,30 @@ class PlaybackService : MediaSessionService() {
             setCallback(
                 object : PlaybackSessionCallback() {
                     override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+                        val extras = customCommand.customExtras
+                        val tvCheckpointPosition = if (customCommand.customAction == START_VIDEO &&
+                            extras.containsKey(TvResumeStore.ARG_OWNER)
+                        ) {
+                            // Only our controller can request scoped local account history.
+                            if (controller.packageName != packageName || controller.uid != applicationInfo.uid) {
+                                return Futures.immediateFuture(SessionResult(androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED))
+                            }
+                            val store = TvResumeStore(tokenPrefs())
+                            val owner = extras.getString(TvResumeStore.ARG_OWNER)
+                            if (owner != store.owner || !TvResumeStore.supportsPlayer(prefs())) {
+                                return Futures.immediateFuture(SessionResult(androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED))
+                            }
+                            // A routine refresh can retain position only for the exact accepted
+                            // source request this controller already owned, never just a matching ID.
+                            if (mustReseedTvSource(extras.getString(TvResumeStore.ARG_PREVIOUS_SOURCE), sourceRequest)) {
+                                val position = store.automaticPosition(
+                                    owner, extras.getLong(VIDEO_ID).toString(), extras.getInt(TvResumeStore.ARG_DURATION),
+                                ).takeIf { prefs().getBoolean(C.PLAYER_USE_VIDEOPOSITIONS, true) }
+                                // This is the final source boundary, including delayed controller
+                                // connection, fragment recreation and the Cast stop/retry path.
+                                position ?: return Futures.immediateFuture(SessionResult(androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED))
+                            } else null
+                        } else null
                         if (customCommand.customAction in SOURCE_START_COMMANDS) {
                             bridge.configure(castEnabled())
                             val item = MediaItem.Builder().setUri(customCommand.customExtras.getString(URI)).build()
@@ -469,11 +497,9 @@ class PlaybackService : MediaSessionService() {
                                 } else {
                                     videoId == newId && session.player.currentMediaItem != null
                                 }
-                                val position = if (continuesCurrent) {
-                                    session.player.currentPosition
-                                } else {
-                                    customCommand.customExtras.getLong(PLAYBACK_POSITION)
-                                }
+                                // Matching a video ID alone does not identify a retained source's owner.
+                                val position = videoSourceStartPosition(tvCheckpointPosition, continuesCurrent,
+                                    { session.player.currentPosition }, { extras.getLong(PLAYBACK_POSITION) })
                                 videoId = newId
                                 offlineVideoId = null
                                 val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, "OkHttp")

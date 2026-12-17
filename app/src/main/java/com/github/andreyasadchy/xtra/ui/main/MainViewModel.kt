@@ -19,6 +19,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.github.andreyasadchy.xtra.BuildConfig
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.graphql.VideoQuery
 import com.github.andreyasadchy.xtra.model.VideoPosition
 import com.github.andreyasadchy.xtra.model.ui.Clip
 import com.github.andreyasadchy.xtra.model.ui.Game
@@ -41,6 +42,7 @@ import com.github.andreyasadchy.xtra.util.HttpEngineUtils
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.UpdateUtils
 import com.github.andreyasadchy.xtra.util.getByteArrayCronetCallback
+import com.github.andreyasadchy.xtra.util.prefs
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.github.andreyasadchy.xtra.util.update.UpdateCheckMailbox
 import com.github.andreyasadchy.xtra.util.update.UpdateHost
@@ -121,6 +123,35 @@ class MainViewModel @Inject constructor(
 
     val updateChecks = UpdateCheckMailbox<UpdateInfo?>()
 
+    // This lookup belongs to its rail button, not to the unrelated deep-link playback flow.
+    suspend fun fetchTvVideo(id: Long): Video? {
+        val response = graphQLRepository.loadQueryVideo(
+            applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+            TwitchApiHelper.getGQLHeaders(applicationContext),
+            id.toString(),
+        )
+        return response.data?.toVideo()
+    }
+
+    private fun VideoQuery.Data.toVideo(): Video? =
+        video?.let {
+            Video(
+                id = it.id,
+                channelId = it.owner?.id,
+                channelLogin = it.owner?.login,
+                channelName = it.owner?.displayName,
+                channelImageURL = it.owner?.profileImageURL,
+                gameId = it.game?.id,
+                gameName = it.game?.displayName,
+                title = it.title,
+                thumbnailURL = it.previewThumbnailURL,
+                createdAt = it.createdAt?.toString(),
+                durationSeconds = it.lengthSeconds,
+                type = it.broadcastType?.toString(),
+                animatedPreviewURL = it.animatedPreviewURL,
+            )
+        }
+
     fun loadVideo(videoId: String?, offset: Long?, networkLibrary: String?, gqlHeaders: Map<String, String>, helixHeaders: Map<String, String>, enableIntegrity: Boolean) {
         if (video.value == null) {
             viewModelScope.launch {
@@ -132,23 +163,7 @@ class MainViewModel @Inject constructor(
                             return@launch
                         }
                     }
-                    response.data!!.let { item ->
-                        item.video?.let {
-                            Video(
-                                id = videoId,
-                                channelId = it.owner?.id,
-                                channelLogin = it.owner?.login,
-                                channelName = it.owner?.displayName,
-                                channelImageURL = it.owner?.profileImageURL,
-                                title = it.title,
-                                thumbnailURL = it.previewThumbnailURL,
-                                createdAt = it.createdAt?.toString(),
-                                durationSeconds = it.lengthSeconds,
-                                type = it.broadcastType?.toString(),
-                                animatedPreviewURL = it.animatedPreviewURL,
-                            )
-                        }
-                    }
+                    response.data!!.toVideo()?.takeIf { it.id == videoId }
                 } catch (e: Exception) {
                     if (!helixHeaders[C.HEADER_TOKEN].isNullOrBlank()) {
                         try {

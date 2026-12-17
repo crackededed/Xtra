@@ -8,22 +8,30 @@ import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.edit
+import androidx.core.view.ViewCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.FragmentPlayerBinding
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerSpeedPopupBinding
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerVolumeOverlayBinding
+import com.github.andreyasadchy.xtra.model.VideoQuality
+import com.github.andreyasadchy.xtra.model.ui.Game
 import com.github.andreyasadchy.xtra.ui.UiTestRender
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.main.TvResumeStore
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -37,6 +45,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 
@@ -98,12 +107,115 @@ class PlayerTvRemoteTest {
         assertEquals(1, clicks)
     }
 
+    @Test fun `TV More quality keeps D-pad focus while options change`() =
+        assertMoreQualityHandlesOptions(usingDpad = true)
+
+    @Test
+    @Config(qualifiers = "w392dp-h800dp-port-mdpi")
+    fun `phone More quality remains open until the selector can open`() =
+        assertMoreQualityHandlesOptions(usingDpad = false)
+
+    private fun assertMoreQualityHandlesOptions(usingDpad: Boolean) {
+        context.prefs().edit { putBoolean(C.PLAYER_MENU_QUALITY, true) }
+        val (fragment, binding) = player()
+        Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+        val model = Mockito.mock(PlayerViewModel::class.java)
+        Mockito.doReturn(MutableStateFlow<List<Game>?>(null)).`when`(model).gamesList
+        ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+        val menuButton = binding.playerControls.menu
+        menuButton.visibility = View.VISIBLE
+        binding.playerControls.quality.visibility = View.GONE
+        val width = if (usingDpad) 960 else 392
+        val height = if (usingDpad) 540 else 800
+        binding.playerLayout.layoutParams = FrameLayout.LayoutParams(width, height)
+        measure(binding.root, width, height)
+        if (usingDpad) reveal(fragment)
+        invoke(fragment, "showMorePopup")
+        measure(binding.root, width, height)
+        idle(250)
+        val moreCard = requireNotNull(binding.root.findViewById<View>(R.id.morePopupCard))
+        val row = requireNotNull(moreCard.findViewById<View>(R.id.menuQuality))
+        val value = requireNotNull(moreCard.findViewById<TextView>(R.id.qualityValue))
+        fun selectQuality() {
+            if (usingDpad) {
+                assertTrue(row.requestFocus())
+                press(row, KeyEvent.KEYCODE_DPAD_CENTER)
+            } else {
+                assertTrue(row.performClick())
+            }
+            idle(250)
+        }
+
+        assertEquals(View.GONE, value.visibility)
+        selectQuality()
+        assertTrue(moreCard.isShown)
+        assertEquals(context.getString(R.string.quality_options_unavailable), ShadowToast.getTextOfLatestToast())
+        if (usingDpad) assertTrue(row.hasFocus())
+
+        val quality = VideoQuality(name = "720p")
+        Mockito.doReturn(listOf(quality)).`when`(model).qualities
+        Mockito.doReturn(quality).`when`(model).quality
+        fragment.setQualityText()
+        assertEquals(View.VISIBLE, value.visibility)
+        assertFalse(value.text.isNullOrBlank())
+
+        Mockito.doReturn(null as List<VideoQuality>?).`when`(model).qualities
+        Mockito.doReturn(null as VideoQuality?).`when`(model).quality
+        fragment.setQualityText()
+        assertEquals(View.GONE, value.visibility)
+        assertEquals("", value.text.toString())
+        selectQuality()
+        assertTrue(moreCard.isShown)
+
+        Mockito.doReturn(true).`when`(fragment).isRemotePlayback()
+        fragment.setQualityText()
+        assertEquals(context.getString(R.string.cast_auto_quality), value.text.toString())
+        selectQuality()
+        assertTrue(moreCard.isShown)
+        assertEquals(context.getString(R.string.cast_quality_managed), ShadowToast.getTextOfLatestToast())
+        Mockito.doReturn(false).`when`(fragment).isRemotePlayback()
+        fragment.setQualityText()
+        assertEquals(View.GONE, value.visibility)
+
+        // The options are usable even if no selected-quality label is available.
+        Mockito.doReturn(listOf(quality)).`when`(model).qualities
+        selectQuality()
+        assertFalse(moreCard.isAttachedToWindow)
+        assertNotNull(binding.root.findViewById<View>(R.id.qualityPopupCard))
+        val back = ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback")
+        back.handleOnBackPressed()
+        idle(250)
+        assertNull(binding.root.findViewById<View>(R.id.qualityPopupCard))
+        if (usingDpad) assertTrue(menuButton.hasFocus())
+    }
+
     @Test fun `closing a popup restores its visible quick control`() {
         assertVolumePopupFocusRestored(quickControlVisible = true)
     }
 
     @Test fun `closing a More popup with its quick control hidden restores visible player focus`() {
         assertVolumePopupFocusRestored(quickControlVisible = false)
+    }
+
+    @Test fun `More Volume anchors near the menu button instead of the bottom when quick volume is hidden`() {
+        val (fragment, binding) = player()
+        Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+        binding.playerLayout.layoutParams = FrameLayout.LayoutParams(1060, 596)
+        binding.playerControls.root.visibility = View.VISIBLE
+        binding.playerControls.volume.visibility = View.GONE
+        binding.playerControls.menu.visibility = View.VISIBLE
+        measure(binding.root, 1060, 2376)
+
+        fragment.showVolumeOverlay()
+        measure(binding.root, 1060, 2376)
+        idle(250)
+
+        assertSame(binding.playerControls.menu, ReflectionHelpers.getField<View?>(fragment, "activePopupTrigger"))
+        val lp = binding.playerPopupHost.playerPopupPanelContainer.layoutParams as FrameLayout.LayoutParams
+        assertTrue("Expected Stream volume popup anchored near top controls, got topMargin=${lp.topMargin}", lp.topMargin < 400)
+        ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback").handleOnBackPressed()
+        idle(250)
+        assertTrue(binding.playerControls.menu.isFocused)
     }
 
     @Test fun `remote input refreshes idle timeout and Back hides controls before minimize`() {
@@ -123,6 +235,205 @@ class PlayerTvRemoteTest {
         reveal(fragment)
         idle(3400)
         assertEquals(View.GONE, binding.playerControls.root.visibility)
+    }
+
+    @Test fun `late resume waits for TV volume and checks the gap again after dismissal`() {
+        activity.windowFocusChanged(true)
+        val accounts = context.tokenPrefs()
+        accounts.edit {
+            putString(C.USER_ID, "42")
+            putString(C.PLAYER_TWITCH_VOD_RESUME, "42")
+        }
+        try {
+            for (stillAhead in listOf(false, true)) {
+                val (fragment, binding) = player()
+                Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+                Mockito.doReturn(activity.get().lifecycle).`when`(fragment).lifecycle
+                Mockito.doReturn(true).`when`(fragment).isAdded
+                Mockito.doReturn(100_000L).`when`(fragment).getCurrentPosition()
+                Mockito.doReturn(600_000L).`when`(fragment).getDuration()
+                val model = Mockito.mock(PlayerViewModel::class.java)
+                Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+                ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+                ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+                binding.playerControls.volume.visibility = View.VISIBLE
+                reveal(fragment)
+                fragment.showVolumeOverlay()
+                measure(binding.root, 960, 540)
+                idle(250)
+                VodResumePolicy.markReadSucceeded(fragment.requireArguments(), "42")
+                ReflectionHelpers.setField(fragment, "pendingVodResumeSeconds", 120L)
+                invoke(fragment, "tryShowPendingVodResumePrompt")
+                assertNotNull(binding.root.findViewById<View>(R.id.volumeOverlayCard))
+                assertNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+                if (!stillAhead) Mockito.doReturn(110_000L).`when`(fragment).getCurrentPosition()
+                val back = ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback")
+                back.handleOnBackPressed()
+                idle(500)
+                val resume = binding.root.findViewById<View>(R.id.vodResumeAcceptButton)
+                assertEquals(stillAhead, resume != null)
+                if (stillAhead) {
+                    assertTrue(requireNotNull(resume).hasFocus())
+                    back.handleOnBackPressed()
+                    idle(250)
+                    assertTrue(VodResumePolicy.isPromptHandled(fragment.requireArguments()))
+                    Mockito.verify(fragment, Mockito.never()).minimize()
+                }
+            }
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(C.PLAYER_TWITCH_VOD_RESUME)
+            }
+        }
+    }
+
+    @Test fun `late resume waits while a TV dialog holds window focus and opens when focus returns`() {
+        val accounts = context.tokenPrefs()
+        accounts.edit {
+            putString(C.USER_ID, "42")
+            putString(C.PLAYER_TWITCH_VOD_RESUME, "42")
+        }
+        try {
+            val (fragment, binding) = player()
+            Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+            Mockito.doReturn(activity.get().lifecycle).`when`(fragment).lifecycle
+            Mockito.doReturn(true).`when`(fragment).isAdded
+            Mockito.doReturn(100_000L).`when`(fragment).getCurrentPosition()
+            Mockito.doReturn(600_000L).`when`(fragment).getDuration()
+            val model = Mockito.mock(PlayerViewModel::class.java)
+            Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+            ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+            ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+            VodResumePolicy.markReadSucceeded(fragment.requireArguments(), "42")
+            ReflectionHelpers.setField(fragment, "pendingVodResumeSeconds", 120L)
+
+            activity.windowFocusChanged(false)
+            invoke(fragment, "tryShowPendingVodResumePrompt")
+            assertNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+
+            activity.windowFocusChanged(true)
+            fragment.onHostWindowFocusChanged(true)
+            measure(binding.root, 960, 540)
+            idle(250)
+            assertNotNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(C.PLAYER_TWITCH_VOD_RESUME)
+            }
+        }
+    }
+
+    @Test fun `transient short player duration does not suppress Twitch resume prompt or clamp writes`() {
+        val accounts = context.tokenPrefs()
+        accounts.edit {
+            putString(C.USER_ID, "42")
+            putString(C.PLAYER_TWITCH_VOD_RESUME, "42")
+            putBoolean(C.PLAYER_TWITCH_VOD_RESUME_WRITE, true)
+        }
+        try {
+            val (fragment, binding) = player()
+            val args = Bundle().apply {
+                putString("videoId", "2959811934")
+                putInt("durationSeconds", 49_445)
+                putString("thumbnail", "https://static-cdn.jtvnw.net/cf_vods/thumb0-1280x720.jpg")
+            }
+            VodResumePolicy.resolveAndPersistEligibility(
+                arguments = args,
+                isOnlineVod = true,
+                isLiveRewind = false,
+                useVideoPositions = true,
+                ignoreSavedPosition = false,
+                explicitOffsetMs = -1L,
+                videoId = "2959811934",
+            )
+            VodResumePolicy.markReadSucceeded(args, "42")
+            Mockito.doReturn(args).`when`(fragment).arguments
+            Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+            Mockito.doReturn(activity.get().lifecycle).`when`(fragment).lifecycle
+            Mockito.doReturn(true).`when`(fragment).isAdded
+            Mockito.doReturn(9_000L).`when`(fragment).getCurrentPosition()
+            // Twitch VoDs frequently report a transient 30 s HLS window before the full manifest resolves.
+            Mockito.doReturn(30_000L).`when`(fragment).getDuration()
+            val model = Mockito.mock(PlayerViewModel::class.java)
+            Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+            Mockito.doReturn(
+                MutableStateFlow<PlayerViewModel.VodResumeReadState>(
+                    PlayerViewModel.VodResumeReadState.Succeeded(
+                        videoId = "2959811934",
+                        accountId = "42",
+                        remoteSeconds = 4L,
+                    )
+                )
+            ).`when`(model).vodResumeReadState
+            val sync = Mockito.mock(com.github.andreyasadchy.xtra.repository.TwitchVodResumeSync::class.java)
+            val account = com.github.andreyasadchy.xtra.repository.TwitchVodResumeRepository.Account("42", mapOf("Authorization" to "OAuth x"))
+            val expectedWrite = com.github.andreyasadchy.xtra.repository.TwitchVodResumeSync.WriteRequest(
+                account = account,
+                videoId = "2959811934",
+                seconds = 30L,
+            )
+            Mockito.doReturn(account).`when`(sync).snapshotAccount()
+            Mockito.doReturn(null).`when`(sync).acceptedBaselineSeconds("42", "2959811934")
+            Mockito.doReturn(true).`when`(sync).enqueueWrite(expectedWrite)
+            ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+            ReflectionHelpers.setField(fragment, "twitchVodResumeSync", sync)
+            ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+            ReflectionHelpers.setField(fragment, "pendingVodResumeSeconds", 49L)
+
+            activity.windowFocusChanged(true)
+            invoke(fragment, "tryShowPendingVodResumePrompt")
+            measure(binding.root, 960, 540)
+            idle(250)
+            assertNotNull(binding.root.findViewById<View>(R.id.vodResumePopupCard))
+            assertFalse(VodResumePolicy.isPromptHandled(args))
+
+            val maybeWrite = PlayerFragment::class.java.getDeclaredMethod(
+                "maybeWriteTwitchVodResume",
+                java.lang.Long.TYPE,
+                VodResumeWriteTrigger::class.java,
+            ).apply { isAccessible = true }
+            maybeWrite.invoke(fragment, 30_000L, VodResumeWriteTrigger.CLOSE_OR_STOP)
+            Mockito.verify(sync).enqueueWrite(expectedWrite)
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(C.PLAYER_TWITCH_VOD_RESUME)
+                remove(C.PLAYER_TWITCH_VOD_RESUME_WRITE)
+            }
+        }
+    }
+
+    @Test fun `foreign TV checkpoint save does not write Room positions or overwrite another account`() {
+        val accounts = context.tokenPrefs()
+        val store = TvResumeStore(accounts)
+        accounts.edit { putString(C.USER_ID, "22") }
+        store.save("22", 77L, 300, 50_000L, eligible = true)
+        try {
+            val (fragment, _) = player()
+            val args = Bundle().apply {
+                putString("videoId", "77")
+                putInt("durationSeconds", 300)
+                putString(TvResumeStore.ARG_OWNER, "11")
+                putBoolean(TvResumeStore.ARG_USE_CHECKPOINT, true)
+            }
+            Mockito.doReturn(args).`when`(fragment).arguments
+            Mockito.doReturn(120_000L).`when`(fragment).getCurrentPosition()
+            val model = Mockito.mock(PlayerViewModel::class.java)
+            Mockito.doReturn(MutableStateFlow(true)).`when`(model).loaded
+            ReflectionHelpers.setField(fragment, "viewModel\$delegate", lazyOf(model))
+            ReflectionHelpers.setField(fragment, "videoType", PlayerFragment.VIDEO)
+
+            invoke(fragment, "savePosition")
+            Mockito.verify(model, Mockito.never()).saveVideoPosition(Mockito.anyLong(), Mockito.anyLong())
+            assertEquals(50_000L, store.current()?.positionMs)
+        } finally {
+            accounts.edit {
+                remove(C.USER_ID)
+                remove(TvResumeStore.KEY)
+            }
+        }
     }
 
     @Test fun `inactive minimized controller-disabled and phone players leave key handling unchanged`() {
@@ -275,6 +586,90 @@ class PlayerTvRemoteTest {
         volumeBinder.dispose()
     }
 
+    @Test fun `stream button follows D-pad and mute changes without toggling device volume`() {
+        context.prefs().edit { putInt(C.PLAYER_VOLUME, 50) }
+        val (fragment, binding) = player()
+        Mockito.doReturn(LayoutInflater.from(context)).`when`(fragment).layoutInflater
+        val trigger = binding.playerControls.volume
+        trigger.visibility = View.VISIBLE
+        reveal(fragment)
+        fragment.showVolumeOverlay()
+        measure(binding.root, 960, 540)
+        idle(250)
+        val popup = LayoutPlayerVolumeOverlayBinding.bind(binding.root.findViewById(R.id.volumeOverlayCard))
+
+        fun assertState(icon: Int, state: String, action: Int) {
+            assertEquals(icon, shadowOf(trigger.drawable).createdFromResId)
+            assertEquals(icon, shadowOf(popup.volumeOverlayMute.drawable).createdFromResId)
+            assertEquals(context.getString(R.string.stream_volume), trigger.contentDescription)
+            assertEquals(state, ViewCompat.getStateDescription(trigger))
+            assertEquals(context.getString(action), popup.volumeOverlayMute.contentDescription)
+        }
+
+        assertState(R.drawable.baseline_volume_up_black_24, "50%", R.string.mute_stream)
+        assertTrue(popup.volumeOverlaySlider.requestFocus())
+        press(popup.volumeOverlaySlider, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertState(R.drawable.ic_gesture_volume_down, "49%", R.string.mute_stream)
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertState(R.drawable.baseline_volume_off_black_24, context.getString(R.string.gesture_feedback_muted), R.string.unmute_stream)
+        assertEquals(0, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertState(R.drawable.ic_gesture_volume_down, "49%", R.string.mute_stream)
+        assertEquals(49, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+        fragment.hideVolumeOverlay()
+    }
+
+    @Test
+    @Config(qualifiers = "w392dp-h800dp-port-mdpi")
+    fun `phone drag holds the popup and persists the user choice not a temporary player mute`() {
+        val popup = LayoutPlayerVolumeOverlayBinding.inflate(LayoutInflater.from(context))
+        val slider = popup.volumeOverlaySlider
+        var volume = 0.29f
+        var dismissals = 0
+        val binder = PlayerVolumePopupBinder(
+            context, popup, PlayerVolumeOverlayState(), volume, 1500, { volume = it }, { dismissals++ },
+        )
+        binder.bind()
+        activity.get().setContentView(popup.root, FrameLayout.LayoutParams(360, 152))
+        measure(popup.root, 360, 152)
+        assertEquals("29%", popup.volumeOverlayPercent.text.toString())
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertEquals(0f, volume, 0f)
+        assertTrue(popup.volumeOverlayMute.performClick())
+        assertEquals(0.29f, volume, 0f)
+
+        fun touch(action: Int, x: Float) {
+            val event = MotionEvent.obtain(0, 0, action, slider.width * x, slider.height / 2f, 0)
+            try {
+                assertTrue(slider.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+        }
+
+        touch(MotionEvent.ACTION_DOWN, 0.50f)
+        touch(MotionEvent.ACTION_MOVE, 0.70f)
+        val chosen = slider.value.toInt()
+        assertTrue(chosen > 50)
+        binder.setPlaybackPercent(0)
+        idle(1600)
+        assertEquals(0, dismissals)
+        assertEquals(chosen.toFloat(), slider.value, 0f)
+        touch(MotionEvent.ACTION_UP, 0.70f)
+        assertEquals(0f, slider.value, 0f)
+        assertEquals(chosen, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+        assertEquals(chosen / 100f, volume, 0f)
+        idle(1600)
+        assertEquals(1, dismissals)
+
+        touch(MotionEvent.ACTION_DOWN, 0.50f)
+        touch(MotionEvent.ACTION_MOVE, 0.30f)
+        val interrupted = slider.value.toInt()
+        assertTrue(interrupted in 1..49)
+        binder.dispose()
+        assertEquals(interrupted, context.prefs().getInt(C.PLAYER_VOLUME, -1))
+    }
+
     @Test fun `speed changes during a live rewind keep the saved VoD speed`() {
         context.prefs().edit { putFloat(C.PLAYER_SPEED, 1.5f) }
         val speedBinding = LayoutPlayerSpeedPopupBinding.inflate(LayoutInflater.from(context))
@@ -340,6 +735,8 @@ class PlayerTvRemoteTest {
         fragment.showVolumeOverlay()
         measure(binding.root, 960, 540)
         idle(250)
+        val expectedTrigger = if (quickControlVisible) binding.playerControls.volume else binding.playerControls.menu
+        assertSame(expectedTrigger, ReflectionHelpers.getField<View?>(fragment, "activePopupTrigger"))
         assertTrue("Opening a popup must move remote focus into its content", binding.playerPopupHost.playerPopupPanelContainer.hasFocus())
 
         ReflectionHelpers.getField<OnBackPressedCallback>(fragment, "backPressedCallback").handleOnBackPressed()

@@ -467,6 +467,11 @@ heading with a full playback-speed accessibility label, keeping 200% text readab
 
 Cards close via outside tap or back. Quality, Speed, and More also have persistent
 header close buttons with 48dp touch targets; Stream volume keeps its auto-dismiss timer.
+Its trigger always opens the slider. It and the mute toggle use a crossed speaker
+at zero, a small speaker below 50%, and a full speaker from 50% up. These follow
+player volume, never the device-volume gesture. The trigger announces the current
+state and the toggle announces its action. Player callbacks only update the UI;
+only user changes are saved. A touch drag suspends auto-dismiss until release.
 In portrait a light scrim dims video/chat and passes taps to the outside-dismiss handler.
 Taps in the card itself do not dismiss it unless an option's action requests dismissal.
 
@@ -1064,6 +1069,22 @@ inside the player popup host. Selecting another live followed channel switches t
 `MainActivity.switchLiveChannel(source, stream)`, which checks `canReplacePlayer(source)` before
 calling `startStream(stream)` to preserve single-active-player ownership.
 
+## Android TV Continue Watching checkpoint
+
+The rail shortcut is available only on the default Media3 backend with local
+video positions enabled. It keeps one local checkpoint (account, VoD ID,
+duration and milliseconds) outside exported settings, invalidated on a
+different account or a saved-positions clear. It does not show titles,
+thumbnails or progress. Older ID-only records are ignored; nothing is backfilled
+from the legacy positions table, which does not track accounts.
+
+Selecting Resume looks up fresh metadata and verifies the unchanged checkpoint.
+The Media3 service verifies the owner and checkpoint before changing sources,
+including on retry/recreation, and uses that position instead of the position
+of any same-ID retained player. A seed is automatic resume, not an explicit
+timestamp; it does not turn on Twitch sync or change the separate upload consent.
+Ordinary browse, bookmark and phone resume continue using their existing paths.
+
 ## Opt-in Twitch VoD resume sync
 
 Settings → Player → **Sync VoD position with Twitch** (`player_twitch_vod_resume`, off by default,
@@ -1079,10 +1100,19 @@ with Twitch's private GraphQL endpoints (`queryUserViewedVideo` / `updateUserVie
   persisted in fragment arguments so `Don't keep activities` recreation preserves gating and handled
   prompt state. Live streams, clips, live rewind, offline downloads, `player_use_videopositions=false`,
   and explicit-offset opens are excluded.
-- Reads run once per video in `viewModelScope` (waiting on a per-video mutex if a close write for
-  that video is in flight). Prompts require `loaded.value == true`, a `>= 15s` forward gap against
-  live `getCurrentPosition()`, and no Spoiler Shield / Spoiler-Free hiding. Accepting calls `seek()`
-  and `viewModel.saveVideoPosition()` directly without bouncing through `savePosition()`.
+- Videos and Bookmarks open through automatic resume: card progress is only for
+  display, not an explicit timestamp. A plain Twitch link must not save zero over
+  the local position. An explicit `t` (including zero, even after share tags)
+  bypasses both local lookup and Twitch sync.
+- Reads run once per player ViewModel (waiting on a per-video mutex if a close
+  write is in flight). Rotation reuses that read. A new ViewModel after process
+  death must read again before uploading: the saved baseline is a lower bound,
+  not proof the last write was confirmed. A failed read leaves playback local.
+- Prompts require `loaded.value == true`, a `>= 15s` forward gap against live
+  `getCurrentPosition()`, and no Spoiler Shield / Spoiler-Free hiding. Accepting
+  rechecks consent, spoilers and that the target is still ahead before calling
+  `seek()` and `viewModel.saveVideoPosition()` directly. A late press cannot rewind
+  a viewer who has already passed the target.
 - Writes trigger from user pause hooks in `Media3Fragment`, `ExoPlayerFragment`, and
   `MediaPlayerFragment` (15 s minimum pause cadence) and from `PlayerFragment.savePosition()`
   (`close()`, `onStop()`, `startAudioOnly()` — never throttled by pause cadence). A unified
@@ -1096,9 +1126,14 @@ with Twitch's private GraphQL endpoints (`queryUserViewedVideo` / `updateUserVie
   can mean Twitch saved the position. Until a successful read or a confirmed
   forward write, the coordinator protects that position against earlier or
   duplicate writes for the same account and video. It never reports an uncertain
-  write as accepted or retries it automatically.
+  write as accepted or retries it automatically. After an account switch a
+  previous account's late failure cannot clear the new account's queued write;
+  the new request still passes its own consent, session and cooldown checks.
 - On Android TV, the prompt hosts in `PlayerPopupType.VOD_RESUME` with **Resume** focused, `Back`
   dismissing without minimizing, and an 18 s inactivity timeout reset on key input.
+  A late response waits for an existing player popup to close. Recheck the
+  15-second lead and consent after dismissal; replacement and teardown do not
+  independently launch another prompt.
 - On touch screens the banner host sits above the player gesture layer.
   Its buttons handle their own taps. The empty area passes touches to the player.
 

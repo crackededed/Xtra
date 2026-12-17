@@ -11,7 +11,7 @@ internal enum class VodResumeWriteTrigger {
 /**
  * Plain-Kotlin state machine and policy rules for opt-in Twitch VoD resume sync.
  *
- * Persists eligibility, read-once, and handled flags into the fragment arguments [Bundle]
+ * Persists eligibility, baseline ownership, and handled flags into fragment arguments [Bundle]
  * so `Don't keep activities` / process recreation preserves explicit-offset gating and never
  * shows a dismissed prompt twice.
  */
@@ -127,6 +127,10 @@ internal object VodResumePolicy {
         if (remoteMs - clampedCurrent < PROMPT_FORWARD_DEADBAND_MS) return null
         return remoteMs
     }
+
+    /** Recheck at tap time without reapplying the 15-second threshold used to offer the prompt. */
+    fun isStillAhead(targetMs: Long, currentPositionMs: Long?): Boolean =
+        currentPositionMs != null && currentPositionMs >= 0L && targetMs > currentPositionMs
 
     /**
      * Normalizes a playback position into seconds for Twitch writes, clamping positions within

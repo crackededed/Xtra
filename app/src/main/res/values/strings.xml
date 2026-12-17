@@ -163,6 +163,7 @@
     <string name="playback_speed">Playback speed</string>
     <string name="player_speed_title" tools:ignore="MissingTranslation">Speed</string>
     <string name="quality">Quality</string>
+    <string name="quality_options_unavailable" tools:ignore="MissingTranslation">Quality options aren’t available right now.</string>
     <string name="saved_value">Saved value</string>
     <string name="video_type_archive">Past broadcast</string>
     <string name="video_type_highlight">Highlight</string>
@@ -900,6 +901,8 @@
     <string name="fold_layout_summary" tools:ignore="MissingTranslation">On a half-folded device, show video above the fold with chat below it, or video and chat side by side when held like a book</string>
     <string name="spoiler_free_vods_summary" tools:ignore="MissingTranslation">Hide the seek bar, length and watched progress of VODs, including downloads, so a VOD\'s length does not reveal how many games were played</string>
     <string name="stream_volume" tools:ignore="MissingTranslation">Stream volume</string>
+    <string name="mute_stream" tools:ignore="MissingTranslation">Mute stream</string>
+    <string name="unmute_stream" tools:ignore="MissingTranslation">Unmute stream</string>
     <string name="more_group_stream" tools:ignore="MissingTranslation">Stream</string>
     <string name="more_group_chat" tools:ignore="MissingTranslation">Chat</string>
     <string name="more_group_playback" tools:ignore="MissingTranslation">Playback</string>
@@ -1077,4 +1080,6 @@
     <string name="vod_resume_prompt_message" tools:ignore="MissingTranslation">Twitch has this VoD at %1$s</string>
     <string name="vod_resume_prompt_action" tools:ignore="MissingTranslation">Resume</string>
     <string name="vod_resume_prompt_dismiss" tools:ignore="MissingTranslation">Dismiss</string>
+    <string name="tv_continue_watching" tools:ignore="MissingTranslation">Continue watching your last video</string>
+    <string name="tv_resume_failed" tools:ignore="MissingTranslation">Could not resume this video. Check your connection or try another video.</string>
 </resources>

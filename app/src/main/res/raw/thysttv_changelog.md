@@ -1,3 +1,32 @@
+# ThystTV 1.8.1
+
+This update adds a local Continue Watching shortcut to the Android TV navigation rail and fixes stream volume indicators, Twitch VoD resume edge cases, and the More → Quality menu.
+
+## Android TV
+
+- A local **Resume** shortcut in the Android TV navigation rail lets you jump back into your last eligible VoD on the default Media3 player.
+- The shortcut stays spoiler-safe (no title, thumbnail, or progress bar) and is strictly scoped to the active account or guest session, so switching accounts never resumes or leaks another viewer's progress.
+
+## Player controls
+
+- Stream volume controls now show the active volume level icon and accessibility state across mute/unmute, reopen, and touch drags without changing Android device volume (#164).
+- **More → Stream volume** anchors near the player menu when the quick volume button is hidden instead of overlapping the chat bar.
+- **More → Quality** stays open until stream quality options finish loading instead of closing the menu early.
+
+## Twitch VoD resume sync
+
+- Saved local progress and explicit timestamp links (including `?t=0`) are respected without enabling sync or overwriting newer progress.
+- Late Twitch resume prompts wait while an Android TV menu or dialog is open so remote focus is not stolen.
+- Resume prompts and progress updates now use the VoD's full metadata duration when Twitch briefly reports a 30-second HLS window at startup, and a failed VoD deep link no longer blocks subsequent VoD links.
+
+## Upgrading
+
+Version 1.8.1 uses version code 23 and database version 36, unchanged from 1.8.0. Install the signed full APK over the official 1.8.0 release to keep your data. Debug builds install separately.
+
+GitHub's stable release includes Google Cast, chat translation and the in-app updater. The separate FOSS build for F-Droid leaves out Google libraries and the updater. New text may appear in English until translations are available.
+
+See the [APK verification guide](https://github.com/tzii/ThystTV/blob/master/docs/APK_VERIFICATION.md) for checksum and official signing-certificate verification.
+
 # ThystTV 1.8.0
 
 You can now switch between followed live channels with your TV remote, pick up a VoD where you left off on Twitch, and set different playback quality defaults for each network.

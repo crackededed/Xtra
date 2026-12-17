@@ -9,8 +9,8 @@ import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerVolumeOverlayBinding
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
-import com.github.andreyasadchy.xtra.util.isTelevision
 import com.google.android.material.slider.Slider
+import kotlin.math.roundToInt
 
 /** Owns the stream-volume controls while they are attached to the player popup host. */
 internal class PlayerVolumePopupBinder(
@@ -22,48 +22,81 @@ internal class PlayerVolumePopupBinder(
     private val onVolumeChanged: (Float) -> Unit,
     private val onDismissRequested: () -> Unit,
 ) {
-    private var currentValue = initialValue.coerceIn(0f, 1f)
+    private var percent = PlayerVolumeOverlayState.percent(initialValue)
+    private var trackingTouch = false
+    private var unsavedTouch = false
+    private var deferredPlaybackPercent: Int? = null
     private val dismissRunnable = Runnable(onDismissRequested)
 
     private val changeListener = Slider.OnChangeListener { _, value, fromUser ->
         if (fromUser) {
-            state.remember(value.toInt())
-            currentValue = (value / 100f).coerceIn(0f, 1f)
-            if (context.isTelevision()) context.prefs().edit { putInt(C.PLAYER_VOLUME, value.toInt()) }
-            onVolumeChanged(currentValue)
-            render(scheduleDismiss = true)
+            // D-pad, keyboard and accessibility actions have no touch-stop callback.
+            applyUserChoice(value.roundToInt(), persist = !trackingTouch)
         }
     }
 
     private val touchListener = object : Slider.OnSliderTouchListener {
         override fun onStartTrackingTouch(slider: Slider) {
+            trackingTouch = true
             binding.root.removeCallbacks(dismissRunnable)
         }
 
         override fun onStopTrackingTouch(slider: Slider) {
-            val percent = slider.value.toInt().coerceIn(0, 100)
-            context.prefs().edit { putInt(C.PLAYER_VOLUME, percent) }
-            currentValue = percent / 100f
-            render(scheduleDismiss = true)
+            trackingTouch = false
+            if (unsavedTouch) savePercent()
+            deferredPlaybackPercent?.let(::setPlaybackPercent)
+            deferredPlaybackPercent = null
+            onRemoteInteraction()
         }
     }
 
     fun bind() {
-        state.remember((currentValue * 100).toInt())
+        state.remember(percent)
         applyTheme()
         binding.volumeOverlaySlider.addOnChangeListener(changeListener)
         binding.volumeOverlaySlider.addOnSliderTouchListener(touchListener)
         binding.volumeOverlayMute.setOnClickListener {
-            val target = state.targetAfterToggle(binding.volumeOverlaySlider.value.toInt()).coerceIn(0, 100)
-            currentValue = target / 100f
-            onVolumeChanged(currentValue)
-            context.prefs().edit { putInt(C.PLAYER_VOLUME, target) }
-            render(scheduleDismiss = true)
+            applyUserChoice(state.targetAfterToggle(percent), persist = true)
         }
-        render(scheduleDismiss = true)
+        render()
+        onRemoteInteraction()
+    }
+
+    private fun applyUserChoice(value: Int, persist: Boolean) {
+        val next = value.coerceIn(0, 100)
+        // Material Slider snaps on ACTION_UP before onStopTrackingTouch; a no-op
+        // lift at the same value must not wipe a deferred player-driven update.
+        if (trackingTouch && next == percent) return
+        percent = next
+        deferredPlaybackPercent = null
+        state.remember(percent)
+        if (persist) savePercent() else unsavedTouch = true
+        onVolumeChanged(percent / 100f)
+        render()
+        onRemoteInteraction()
+    }
+
+    private fun savePercent() {
+        context.prefs().edit { putInt(C.PLAYER_VOLUME, percent) }
+        unsavedTouch = false
+    }
+
+    // Player-driven changes (such as temporary silencing) are not user settings.
+    // They must not restart the dismiss timer or pull a slider out from under a finger.
+    fun setPlaybackPercent(value: Int) {
+        if (trackingTouch) {
+            deferredPlaybackPercent = value
+            return
+        }
+        if (percent == value) return
+        percent = value
+        state.remember(percent)
+        render()
     }
 
     fun dispose() {
+        // Removal can interrupt a drag before Material sends its stop callback.
+        if (unsavedTouch) savePercent()
         binding.root.removeCallbacks(dismissRunnable)
         binding.volumeOverlaySlider.removeOnChangeListener(changeListener)
         binding.volumeOverlaySlider.removeOnSliderTouchListener(touchListener)
@@ -72,20 +105,16 @@ internal class PlayerVolumePopupBinder(
 
     fun onRemoteInteraction() {
         binding.root.removeCallbacks(dismissRunnable)
-        binding.root.postDelayed(dismissRunnable, dismissDelayMs)
+        if (!trackingTouch) binding.root.postDelayed(dismissRunnable, dismissDelayMs)
     }
 
-    private fun render(scheduleDismiss: Boolean) {
-        binding.volumeOverlaySlider.value = currentValue * 100f
-        binding.volumeOverlayPercent.text = "${(currentValue * 100).toInt()}%"
-        binding.volumeOverlayMute.setImageResource(
-            if (currentValue <= 0f) R.drawable.baseline_volume_off_black_24
-            else R.drawable.baseline_volume_up_black_24,
+    private fun render() {
+        binding.volumeOverlaySlider.value = percent.toFloat()
+        binding.volumeOverlayPercent.text = "$percent%"
+        binding.volumeOverlayMute.setImageResource(PlayerGestureFeedbackState.volumeIcon(percent))
+        binding.volumeOverlayMute.contentDescription = context.getString(
+            if (percent == 0) R.string.unmute_stream else R.string.mute_stream,
         )
-        binding.root.removeCallbacks(dismissRunnable)
-        if (scheduleDismiss) {
-            binding.root.postDelayed(dismissRunnable, dismissDelayMs)
-        }
     }
 
     private fun applyTheme() {
