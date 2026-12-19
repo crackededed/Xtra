@@ -24,6 +24,12 @@ class SettingsSearchTest {
 
     private fun search(query: String) = items.filter { it.matches(query) }
 
+    @Test fun `alternating backgrounds are searchable in Chat and off by default`() {
+        val row = search("alternating").single { it.key == "chat_alternating_backgrounds" }
+        assertEquals(R.id.action_global_chatSettingsFragment, row.navDirections.actionId)
+        assertEquals(context.getString(R.string.disabled_setting), row.value)
+    }
+
     @Test fun `spoiler finds every spoiler setting, including rows named only by their section`() {
         val results = search("spoiler")
         val keys = results.map { it.key }

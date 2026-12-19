@@ -15,6 +15,21 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### Chat appearance and Twitch playback settings
+
+- [ ] In Settings → Chat → Appearance, check that **Alternating chat backgrounds**
+  starts off. Enable it and return to a busy live chat. Check portrait, sidebar,
+  light and dark themes, and VoD replay after seeking. Rows should keep their
+  shade as history loads or rolls off. Check usernames, links, emotes, mentions,
+  first messages, rewards and notices. Toggle floating chat and return. Floating
+  chat keeps its own surface. Turn shading off and check recycled rows.
+- [ ] On a Magic V5, fold and unfold with chat visible and after reconnecting.
+  Check the volume icon and mute state, then switch accounts and confirm that
+  the VoD prompt and updates follow the current account’s consent. On TV repeat
+  the account and reconnect checks using the remote and the Resume shortcut.
+- [ ] Open both player type fields in Playback settings. Verify each dialog
+  explains the Twitch request value. Cancel and check both values are unchanged.
+
 ### TV Continue Watching (candidate, required)
 
 - [ ] On TV using the default Media3 player with local video positions enabled, watch part of an online VoD with

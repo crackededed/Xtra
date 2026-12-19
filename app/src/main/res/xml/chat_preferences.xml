@@ -28,6 +28,14 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:key="chat_alternating_backgrounds"
+            android:title="@string/chat_alternating_backgrounds"
+            android:summary="@string/chat_alternating_backgrounds_summary"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
             android:key="chat_timestamps"
             android:title="@string/timestamps"
             app:iconSpaceReserved="false"

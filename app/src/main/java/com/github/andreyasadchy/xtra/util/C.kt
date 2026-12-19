@@ -234,6 +234,7 @@ object C {
     const val CHAT_LIMIT = "chat_limit"
     const val CHAT_ZEROWIDTH = "chat_zerowidth"
     const val CHAT_FIRSTMSG_VISIBILITY = "chat_firstmsg_visibility"
+    const val CHAT_ALTERNATING_BACKGROUNDS = "chat_alternating_backgrounds"
     const val CHAT_TIMESTAMPS = "chat_timestamps"
     const val CHAT_TIMESTAMP_FORMAT = "chat_timestamp_format"
     const val CHAT_RECENT = "chat_recent"

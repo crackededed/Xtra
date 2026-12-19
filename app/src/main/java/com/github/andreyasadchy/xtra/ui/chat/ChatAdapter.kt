@@ -32,6 +32,7 @@ import java.util.Random
 
 class ChatAdapter(
     private val messages: List<ChatMessage>,
+    private val isAlternateRow: (Int) -> Boolean,
     private val localTwitchEmotes: List<TwitchEmote>,
     private val thirdPartyEmotes: EmoteNameIndex,
     private val globalBadges: List<TwitchBadge>,
@@ -76,6 +77,12 @@ class ChatAdapter(
 ) : RecyclerView.Adapter<ChatAdapter.ViewHolder>() {
 
     var translateAllMessages = false
+    var alternatingBackgrounds = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!useDarkOverlay && itemCount > 0) notifyItemRangeChanged(0, itemCount)
+        }
     /** Set while the list floats over video; null on an app surface. */
     var overlayStyle: ChatOverlayStyle? = null
         private set
@@ -116,6 +123,10 @@ class ChatAdapter(
             true, localTwitchEmotes, thirdPartyEmotes, globalBadges, channelBadges, cheerEmotes, savedLocalTwitchEmotes, savedLocalBadges,
             savedLocalCheerEmotes, savedLocalEmotes
         )
+        // prepareChatMessage clears recycled backgrounds or assigns a higher-priority highlight.
+        if (alternatingBackgrounds && !useDarkOverlay && holder.textView.background == null && isAlternateRow(position)) {
+            holder.textView.setBackgroundColor(if (isLightTheme) 0x0D000000 else 0x10FFFFFF)
+        }
         holder.imageBinder.bind({ holder.bind(chatMessage, result.builder) }) { onImageLoaded ->
             ChatAdapterUtils.loadImages(
                 holder.textView, { onImageLoaded() }, result.images, result.imagePaint, result.userName, result.userNameStartIndex,

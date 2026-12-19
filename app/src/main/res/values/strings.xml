@@ -194,6 +194,8 @@
     <string name="chatFirstMsgEntries2">Change background color</string>
     <string name="chatFirstMsgEntries3">Show as normal messages</string>
     <string name="chat_firstmsg_visibility">First messages and redemptions with text</string>
+    <string name="chat_alternating_backgrounds">Alternating chat backgrounds</string>
+    <string name="chat_alternating_backgrounds_summary">Lightly shade every other message, except in floating chat.</string>
     <string name="timestamps">Show timestamps</string>
     <string name="timestamp_format">Timestamp format</string>
     <string name="created_at">Created at %s</string>
@@ -730,6 +732,7 @@
     <string name="chat_toggle">Chat toggle</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="stream_device_id">Stream device ID</string>
+    <string name="twitch_player_type_hint">ThystTV sends this value to Twitch when requesting playback access. Changing it won’t switch the player on your device.</string>
     <string name="stream_player_type">Stream player type</string>
     <string name="video_player_type">Video player type</string>
     <string name="supported_codecs">Supported codecs</string>
