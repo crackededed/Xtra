@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">Pechar</string>
+    <string name="chat_alternating_backgrounds">Fondos alternos no chat</string>
+    <string name="chat_alternating_backgrounds_summary">Sombrea lixeiramente unha de cada dúas mensaxes, agás no chat flotante.</string>
+    <string name="twitch_player_type_hint">ThystTV envía este valor a Twitch ao solicitar acceso á reprodución. Cambialo non afecta ao reprodutor que usa o dispositivo.</string>
 </resources>

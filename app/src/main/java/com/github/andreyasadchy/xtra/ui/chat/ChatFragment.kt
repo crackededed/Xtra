@@ -269,7 +269,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                             editText.clearFocus()
                             ImageClickedDialog.newInstance(url, name, format, isAnimated, source, thirdParty, emoteId).show(this@ChatFragment.childFragmentManager, "imageDialog")
                         },
-                    )
+                    ).apply { alternatingBackgrounds = alternatingBackgroundsEnabled() }
                     recyclerView.let {
                         it.adapter = adapter
                         it.itemAnimator = null
@@ -814,9 +814,12 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         }
     }
 
+    private fun alternatingBackgroundsEnabled() =
+        requireContext().prefs().getBoolean(C.CHAT_ALTERNATING_BACKGROUNDS, false)
+
     override fun onResume() {
         super.onResume()
-        adapter?.alternatingBackgrounds = requireContext().prefs().getBoolean(C.CHAT_ALTERNATING_BACKGROUNDS, false)
+        adapter?.alternatingBackgrounds = alternatingBackgroundsEnabled()
         val args = requireArguments()
         val channelId = args.getString(KEY_CHANNEL_ID)
         val channelLogin = args.getString(KEY_CHANNEL_LOGIN)

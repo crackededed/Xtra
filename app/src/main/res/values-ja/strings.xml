@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">フォロー時に通知を有効にする</string>
     <string name="account">アカウント</string>
     <string name="close">閉じる</string>
+    <string name="chat_alternating_backgrounds">チャットの背景色を交互に変更</string>
+    <string name="chat_alternating_backgrounds_summary">フローティングチャットを除き、メッセージ1件おきに背景に薄い色を付けます。</string>
+    <string name="twitch_player_type_hint">ThystTV は再生許可をリクエストする際にこの値を Twitch に送信します。値を変更しても端末のプレーヤーは切り替わりません。</string>
 </resources>

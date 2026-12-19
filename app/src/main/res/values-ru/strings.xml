@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">Включить уведомления после отслеживания</string>
     <string name="account">Аккаунт</string>
     <string name="close">Закрыть</string>
+    <string name="chat_alternating_backgrounds">Чередование фона сообщений</string>
+    <string name="chat_alternating_backgrounds_summary">Слегка оттенять фон каждого второго сообщения, кроме плавающего чата.</string>
+    <string name="twitch_player_type_hint">ThystTV отправляет это значение Twitch при запросе доступа к воспроизведению. Изменение значения не переключает проигрыватель на устройстве.</string>
 </resources>

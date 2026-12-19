@@ -23,12 +23,15 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
   shade as history loads or rolls off. Check usernames, links, emotes, mentions,
   first messages, rewards and notices. Toggle floating chat and return. Floating
   chat keeps its own surface. Turn shading off and check recycled rows.
+- [ ] Open both player type fields in Playback settings. Verify each dialog
+  explains the Twitch request value. Cancel and check both values are unchanged.
+
+### Foldable and TV playback regression checks
+
 - [ ] On a Magic V5, fold and unfold with chat visible and after reconnecting.
   Check the volume icon and mute state, then switch accounts and confirm that
   the VoD prompt and updates follow the current account’s consent. On TV repeat
   the account and reconnect checks using the remote and the Resume shortcut.
-- [ ] Open both player type fields in Playback settings. Verify each dialog
-  explains the Twitch request value. Cancel and check both values are unchanged.
 
 ### TV Continue Watching (candidate, required)
 

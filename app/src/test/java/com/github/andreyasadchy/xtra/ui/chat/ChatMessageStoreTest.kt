@@ -40,6 +40,21 @@ class ChatMessageStoreTest {
     }
 
     @Test
+    fun `initial history and full replacement both start unshaded`() {
+        val store = ChatMessageStore(limit = 3)
+        store.prepend(listOf("old", "a", "b", "c").map(::message))
+        store.drain()
+        assertFalse(store.isAlternateRow(0))
+        store.append(message("d"))
+        store.drain()
+        assertTrue(store.isAlternateRow(0))
+        listOf("e", "f", "g").forEach { store.append(message(it)) }
+        store.drain()
+        assertFalse(store.isAlternateRow(0))
+        assertTrue(store.isAlternateRow(1))
+    }
+
+    @Test
     fun `only the first queued change asks for a drain`() {
         val store = ChatMessageStore()
 
