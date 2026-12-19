@@ -1,0 +1,1 @@
+Turn on alternating chat backgrounds in Settings → Chat → Appearance to follow busy live chats and VoD replays. Floating chat keeps its own background. Stream and video player type settings now explain how Twitch uses these values.

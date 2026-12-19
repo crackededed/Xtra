@@ -15,6 +15,16 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### 1.8.2 signed upgrade
+
+- [ ] Record the frozen SHA, workflow run, APK checksum and device. Install
+  the exact signed full APK (24) over official 1.8.1 (23). Confirm that accounts,
+  local progress, bookmarks, downloads, chat settings and player type values
+  survive. Alternating backgrounds should start off.
+- [ ] Cold-start signed in and offline. Check Saved, Bookmarks and Downloads,
+  reconnect and retry. Check updater discovery, changelog, cancel and install.
+- [ ] Complete the chat, playback settings, foldable and TV checks below.
+
 ### Chat appearance and Twitch playback settings
 
 - [ ] In Settings → Chat → Appearance, check that **Alternating chat backgrounds**
