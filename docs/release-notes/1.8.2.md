@@ -1,9 +1,10 @@
 # ThystTV 1.8.2
 
-Busy chat is easier to follow with optional alternating backgrounds. Turn on **Settings → Chat → Appearance → Alternating chat backgrounds** to lightly shade every other message in live chat and VoD replay.
+Busy chat is easier to follow with optional alternating backgrounds, and animated 7TV name paints now clip cleanly to the username letters. Turn on **Settings → Chat → Appearance → Alternating chat backgrounds** to lightly shade every other message in live chat and VoD replay.
 
 ## Chat
 
+- Animated 7TV name paints now clip cleanly to the username letters in live chat, VoD replay and user message history instead of covering the name or adjacent message ([#168](https://github.com/tzii/ThystTV/issues/168)).
 - The setting starts off. Messages keep their shade as older chat loads or scrolls out of history.
 - Username colors, badges, emotes and message highlights stay intact. Floating chat keeps its own background.
 

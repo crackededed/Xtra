@@ -162,6 +162,7 @@ test("1.8.2 release metadata is finalized", () => {
   assert.match(bundledChangelog, /^# ThystTV 1\.2\.1$/m);
   assertCompleteReleaseNotes(releaseNotes);
   assert.match(releaseNotes, /^# ThystTV 1\.8\.2$/m);
+  assert.match(releaseNotes, /7TV name paints/);
   assert.match(releaseNotes, /Settings → Chat → Appearance → Alternating chat backgrounds/);
   assert.match(releaseNotes, /setting starts off/);
   assert.match(releaseNotes, /Floating chat keeps its own background/);

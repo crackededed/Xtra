@@ -12,6 +12,9 @@ All notable changes to ThystTV should be documented here.
 ### Changed
 - The stream and video player type dialogs explain that their values are sent to Twitch for playback access and leave the device player unchanged ([discussion #11](https://github.com/tzii/ThystTV/discussions/11)).
 
+### Fixed
+- Animated 7TV name paints now clip to the username letters instead of drawing an opaque block over the name and adjacent message in chat and user message history ([#168](https://github.com/tzii/ThystTV/issues/168)).
+
 ### Release metadata
 - Version 1.8.2 uses version code 24 and keeps database version 36. See the [release notes](docs/release-notes/1.8.2.md) for upgrade guidance.
 

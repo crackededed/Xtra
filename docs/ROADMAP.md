@@ -2,6 +2,7 @@
 
 ## 1.8.2 / code 24
 
+- Fixed animated 7TV name paints covering usernames and adjacent message text (#168).
 - Optional alternating backgrounds for live and replay chat, preserving
   message highlights and floating chat.
 - Explanations for the stream and video player type fields.

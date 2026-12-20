@@ -27,6 +27,10 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ### Chat appearance and Twitch playback settings
 
+- [ ] Check animated 7TV `URL` name paints in live chat, user message history,
+  dark and light themes, alternating backgrounds, and floating chat (including
+  Clear mode). Paints should clip to username letters and never cover the name
+  or adjacent message text.
 - [ ] In Settings → Chat → Appearance, check that **Alternating chat backgrounds**
   starts off. Enable it and return to a busy live chat. Check portrait, sidebar,
   light and dark themes, and VoD replay after seeking. Rows should keep their
