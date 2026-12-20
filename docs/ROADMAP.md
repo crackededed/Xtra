@@ -1,6 +1,6 @@
 # Roadmap
 
-## 1.8.2 / code 24
+## 1.8.2 / code 24 (published December 20, 2026)
 
 - Fixed animated 7TV name paints covering usernames and adjacent message text (#168).
 - Optional alternating backgrounds for live and replay chat, preserving
@@ -9,6 +9,9 @@
 
 The upgrade baseline is 1.8.1. Database version 36 stays unchanged. See
 [release notes](release-notes/1.8.2.md) and [signed upgrade checks](MANUAL_QA.md).
+[GitHub Release 1.8.2](https://github.com/tzii/ThystTV/releases/tag/v1.8.2)
+uses the signed Full APK from `4549a013e`. F-Droid tracks the separate FOSS
+companion tag (`foss-v1.8.2`) on the same commit.
 
 ## 1.8.1 / code 23 (published December 17, 2026)
 

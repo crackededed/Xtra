@@ -43,10 +43,17 @@ Builds:
     gradle:
       - foss
 
+  - versionName: 1.8.2
+    versionCode: 24
+    commit: 4549a013eb7390a0b68072ff091f46630dd377fc
+    subdir: app
+    gradle:
+      - foss
+
 AllowedAPKSigningKeys: 7f8a843b92561e0fff49d77589f54d95169f6b739fcf235b52d4ca6b8ab71f4a
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^foss-v\d+\.\d+\.\d+$
 UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
-CurrentVersion: 1.8.1
-CurrentVersionCode: 23
+CurrentVersion: 1.8.2
+CurrentVersionCode: 24
