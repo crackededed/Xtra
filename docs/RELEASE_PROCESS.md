@@ -82,30 +82,27 @@ including the logged-in cold-start offline Saved/Bookmarks/Downloads scenario, t
 network-restoration retry, and updater/install behavior. Manual approval applies to these
 exact bytes, not to a local rebuild.
 
-## Mandatory GPT-6.1-sol/high adversarial review
+## Mandatory independent adversarial review
+
+Run one independent adversarial review on an isolated snapshot using a strong,
+current model — such as GLM 5.4, GPT-6.3-astra, DeepSeek V4.1 Flash (latest),
+Gemini 4 Neon/Helium, or Claude Opus 5.5 / Sonnet 5.5 — with reasoning explicitly
+set to high or max (and different from the lane that wrote the change when
+practical).
 
 Provide the exact base/head SHAs, full diff, workflow, release notes, upstream SHAs,
 automated results, signed-RC run ID, manifest, checksum, certificate result, and manual
 evidence. Require correctness, security, signing, lifecycle, compatibility, and regression
-attacks. Run GPT-6.1-sol with reasoning explicitly set to high. Preserve the raw
-attributed transcript outside the source tree. If GPT-6.1-sol/high
-is unavailable, stop for user direction.
-
-## Independent OpenCode GLM 5.3/max review
-
-Run OpenCode with `zai-coding-plan/glm-5.3` and reasoning explicitly set to `max`,
-through a connected delegated task or the local `crew` GLM lane. Confirm the actual
-provider/model and reasoning setting. Give it an isolated snapshot and the same
-evidence without the first review's conclusions. Preserve raw output outside the
-source tree. If unavailable, record the failed check and ask the maintainer before
-substituting another reviewer. Do not silently use older models or lower reasoning.
+attacks. Confirm the actual provider/model and reasoning setting and preserve the raw
+attributed transcript outside the source tree. Do not silently downgrade to weaker models
+or low reasoning; if none of the approved models are available, stop for user direction.
 
 ## Finding disposition and RC invalidation
 
 For each finding record reviewer, severity, verification, disposition, commit, and retest
 evidence in merged-PR comments/attachments or workflow artifacts. Any code, docs, metadata,
 or workflow change invalidates the RC: it requires a narrow follow-up PR, a new frozen master
-SHA, a new signed RC bundle, the full smoke suite, and both adversarial lanes again.
+SHA, a new signed RC bundle, the full smoke suite, and the independent adversarial review again.
 
 ## Release tag creation authorization and update/deletion protection
 
@@ -159,7 +156,7 @@ exclusive to the signed-RC build.
 
 ## Maintainer exact-byte publication
 
-After the required reviews and device QA, use `scripts/release/publish-release.mjs` from
+After the required independent review and device QA, use `scripts/release/publish-release.mjs` from
 a trusted checkout containing this tool. Prerequisites are Node.js, Git, GitHub CLI
 authenticated as `tzii` (user ID `178386212`) with ruleset write access, Java 21, and an
 Android SDK with command-line tools and build-tools. On Windows put Git Bash and Java on

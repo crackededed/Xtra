@@ -8,10 +8,13 @@ Protect ThystTV-specific UX over blindly following upstream Xtra behavior.
 
 ## Review Defaults
 
-When independent reviews are requested, use GPT-6.1-sol with high reasoning and
-OpenCode `zai-coding-plan/glm-5.3` with max reasoning. Verify both settings and
-preserve attributed review evidence. Do not silently substitute older models,
-lower reasoning, or another lane. Superpowers remains disabled.
+When an independent review is requested (including for releases), one review
+from a strong, current model is enough — such as GLM 5.4, GPT-6.3-astra,
+DeepSeek V4.1 Flash (latest), Gemini 4 Neon/Helium, or Claude Opus 5.5 /
+Sonnet 5.5 — at high or max reasoning. Verify the actual model and reasoning
+setting and preserve attributed review evidence outside the source tree. Do
+not silently downgrade to weaker models or low reasoning. Superpowers remains
+disabled.
 
 ## Start Here
 

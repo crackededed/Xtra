@@ -34,7 +34,7 @@ signed-candidate QA; debug acceptance does not certify a signed release APK.
 Cast stays experimental and off by default, and only in `full`. Authenticated TV
 sign-in and physical Cast/TV coverage retain their documented limitations. Keep player
 lifecycle and experimental Twitch sync work separate. Follow `RELEASE_PROCESS.md` for
-candidate verification, reviews, exact-APK approval and publication.
+candidate verification, review, exact-APK approval and publication.
 
 ## Contribution And Style Conventions
 
