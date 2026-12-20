@@ -728,4 +728,7 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">Kapat</string>
+    <string name="chat_alternating_backgrounds">Sohbette dönüşümlü arka plan</string>
+    <string name="chat_alternating_backgrounds_summary">Kayan sohbet dışında her iki mesajdan birinin arka planını hafifçe gölgelendirir.</string>
+    <string name="twitch_player_type_hint">ThystTV, oynatma izni isterken bu değeri Twitch’e gönderir. Bu değeri değiştirmek cihazınızdaki oynatıcıyı değiştirmez.</string>
 </resources>

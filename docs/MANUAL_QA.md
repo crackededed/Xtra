@@ -15,6 +15,38 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### 1.8.2 signed upgrade
+
+- [ ] Record the frozen SHA, workflow run, APK checksum and device. Install
+  the exact signed full APK (24) over official 1.8.1 (23). Confirm that accounts,
+  local progress, bookmarks, downloads, chat settings and player type values
+  survive. Alternating backgrounds should start off.
+- [ ] Cold-start signed in and offline. Check Saved, Bookmarks and Downloads,
+  reconnect and retry. Check updater discovery, changelog, cancel and install.
+- [ ] Complete the chat, playback settings, foldable and TV checks below.
+
+### Chat appearance and Twitch playback settings
+
+- [ ] Check animated 7TV `URL` name paints in live chat, user message history,
+  dark and light themes, alternating backgrounds, and floating chat (including
+  Clear mode). Paints should clip to username letters and never cover the name
+  or adjacent message text.
+- [ ] In Settings → Chat → Appearance, check that **Alternating chat backgrounds**
+  starts off. Enable it and return to a busy live chat. Check portrait, sidebar,
+  light and dark themes, and VoD replay after seeking. Rows should keep their
+  shade as history loads or rolls off. Check usernames, links, emotes, mentions,
+  first messages, rewards and notices. Toggle floating chat and return. Floating
+  chat keeps its own surface. Turn shading off and check recycled rows.
+- [ ] Open both player type fields in Playback settings. Verify each dialog
+  explains the Twitch request value. Cancel and check both values are unchanged.
+
+### Foldable and TV playback regression checks
+
+- [ ] On a Magic V5, fold and unfold with chat visible and after reconnecting.
+  Check the volume icon and mute state, then switch accounts and confirm that
+  the VoD prompt and updates follow the current account’s consent. On TV repeat
+  the account and reconnect checks using the remote and the Resume shortcut.
+
 ### TV Continue Watching (candidate, required)
 
 - [ ] On TV using the default Media3 player with local video positions enabled, watch part of an online VoD with

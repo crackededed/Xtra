@@ -728,4 +728,7 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">Tutup</string>
+    <string name="chat_alternating_backgrounds">Latar belakang chat berselang-seling</string>
+    <string name="chat_alternating_backgrounds_summary">Beri sedikit warna pada latar setiap pesan kedua, kecuali di chat mengambang.</string>
+    <string name="twitch_player_type_hint">ThystTV mengirim nilai ini ke Twitch saat meminta akses pemutaran. Mengubahnya tidak akan mengganti pemutar di perangkat Anda.</string>
 </resources>

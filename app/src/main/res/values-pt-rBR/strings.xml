@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">Fechar</string>
+    <string name="chat_alternating_backgrounds">Fundos alternados no chat</string>
+    <string name="chat_alternating_backgrounds_summary">Aplica um leve sombreado a cada duas mensagens, exceto no chat flutuante.</string>
+    <string name="twitch_player_type_hint">O ThystTV envia esse valor à Twitch ao solicitar acesso à reprodução. Alterá-lo não muda o player usado no seu dispositivo.</string>
 </resources>

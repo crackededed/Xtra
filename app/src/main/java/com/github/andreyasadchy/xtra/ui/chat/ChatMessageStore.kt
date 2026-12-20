@@ -32,6 +32,11 @@ class ChatMessageStore(limit: Int = DEFAULT_LIMIT) {
     /** Changed only by [drain] on the main thread. Other threads must hold its lock to read it. */
     val messages = mutableListOf<ChatMessage>()
 
+    // Keep each retained row's parity when older history arrives or the limit evicts rows.
+    private var firstRowOdd = false
+
+    fun isAlternateRow(position: Int) = firstRowOdd xor (position % 2 != 0)
+
     @Volatile
     var limit = limit.coerceAtLeast(1)
         set(value) {
@@ -101,6 +106,7 @@ class ChatMessageStore(limit: Int = DEFAULT_LIMIT) {
                     if (messages.isNotEmpty()) {
                         changes.add(Change.Cleared(messages.size))
                         messages.clear()
+                        firstRowOdd = false
                     }
                 }
             }
@@ -115,6 +121,7 @@ class ChatMessageStore(limit: Int = DEFAULT_LIMIT) {
         val removed = (messages.size + added.size - limit).coerceIn(0, messages.size)
         if (removed > 0) {
             messages.subList(0, removed).clear()
+            firstRowOdd = messages.isNotEmpty() && isAlternateRow(removed)
         }
         val insertedAt = messages.size
         messages.addAll(added)
@@ -127,6 +134,7 @@ class ChatMessageStore(limit: Int = DEFAULT_LIMIT) {
             return null
         }
         val added = batch.takeLast(left)
+        firstRowOdd = messages.isNotEmpty() && isAlternateRow(added.size)
         messages.addAll(0, added)
         return Change.Prepended(added)
     }

@@ -169,6 +169,8 @@
     <string name="chatFirstMsgEntries2">Cambia il colore di sfondo</string>
     <string name="chatFirstMsgEntries3">Mostra come messaggi normali</string>
     <string name="chat_firstmsg_visibility">Primi messaggi e riscatti con testo</string>
+    <string name="chat_alternating_backgrounds">Sfondi alternati in chat</string>
+    <string name="chat_alternating_backgrounds_summary">Applica una leggera sfumatura a messaggi alterni, tranne nella chat fluttuante.</string>
     <string name="timestamps">Mostra i timestamp</string>
     <string name="timestamp_format">Formato timestamp</string>
     <string name="created_at">Creato il %s</string>
@@ -638,8 +640,9 @@
     <string name="chat_toggle">Chat toggle</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="stream_device_id">Stream device id</string>
-    <string name="stream_player_type">Stream player type</string>
-    <string name="video_player_type">Video player type</string>
+    <string name="twitch_player_type_hint">ThystTV invia questo valore a Twitch quando richiede l’accesso alla riproduzione. Modificarlo non cambia il lettore sul dispositivo.</string>
+    <string name="stream_player_type">Tipo di lettore per le dirette</string>
+    <string name="video_player_type">Tipo di lettore per i video</string>
     <string name="supported_codecs">Supported codecs</string>
     <string name="hide_during_ads">Hide player during ads</string>
     <string name="include_gql_token_stream">Include GQL token in stream requests</string>

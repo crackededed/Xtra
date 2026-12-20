@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">关闭</string>
+    <string name="chat_alternating_backgrounds">交替显示聊天背景色</string>
+    <string name="chat_alternating_backgrounds_summary">每隔一条消息为背景添加浅色底纹，悬浮聊天除外。</string>
+    <string name="twitch_player_type_hint">ThystTV 请求播放权限时会将此值发送给 Twitch。更改此值不会切换设备上的播放器。</string>
 </resources>

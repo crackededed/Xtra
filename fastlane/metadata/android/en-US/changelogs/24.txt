@@ -1,0 +1,1 @@
+Fix animated 7TV name paints covering usernames and messages in chat and message history. Turn on alternating chat backgrounds in Settings → Chat → Appearance to follow busy live chats and VoD replays. Floating chat keeps its own background. Stream and video player type settings now explain how Twitch uses these values.

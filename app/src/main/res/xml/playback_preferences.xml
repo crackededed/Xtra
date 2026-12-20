@@ -37,6 +37,7 @@
         android:defaultValue="site"
         android:key="token_playertype"
         android:title="@string/stream_player_type"
+        app:dialogMessage="@string/twitch_player_type_hint"
         app:iconSpaceReserved="false"
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />
@@ -60,6 +61,7 @@
         android:defaultValue="channel_home_live"
         android:key="token_playertype_video"
         android:title="@string/video_player_type"
+        app:dialogMessage="@string/twitch_player_type_hint"
         app:iconSpaceReserved="false"
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />

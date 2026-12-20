@@ -15,6 +15,46 @@ class ChatMessageStoreTest {
     private fun ChatMessageStore.ids() = synchronized(messages) { messages.map { it.id } }
 
     @Test
+    fun `retained messages keep their shade through partial prepend and eviction until clear`() {
+        val store = ChatMessageStore(limit = 3)
+        fun shaded() = store.ids().filterIndexed { index, _ -> store.isAlternateRow(index) }
+        store.append(message("a"))
+        store.append(message("b"))
+        store.drain()
+        assertEquals(listOf("b"), shaded())
+
+        store.prepend(listOf(message("discarded"), message("recent")))
+        store.drain()
+        assertEquals(listOf("recent", "b"), shaded())
+        store.append(message("c"))
+        store.drain()
+        assertEquals(listOf("b"), shaded())
+        store.append(message("d"))
+        store.drain()
+        assertEquals(listOf("b", "d"), shaded())
+
+        store.clear()
+        store.append(message("fresh"))
+        store.drain()
+        assertFalse(store.isAlternateRow(0))
+    }
+
+    @Test
+    fun `initial history and full replacement both start unshaded`() {
+        val store = ChatMessageStore(limit = 3)
+        store.prepend(listOf("old", "a", "b", "c").map(::message))
+        store.drain()
+        assertFalse(store.isAlternateRow(0))
+        store.append(message("d"))
+        store.drain()
+        assertTrue(store.isAlternateRow(0))
+        listOf("e", "f", "g").forEach { store.append(message(it)) }
+        store.drain()
+        assertFalse(store.isAlternateRow(0))
+        assertTrue(store.isAlternateRow(1))
+    }
+
+    @Test
     fun `only the first queued change asks for a drain`() {
         val store = ChatMessageStore()
 

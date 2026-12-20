@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
@@ -56,6 +57,15 @@ class SettingsStructureTest {
         for (index in 0 until root.preferenceCount) {
             val child = root.getPreference(index)
             assertTrue("only the update banner sits outside a section", child is PreferenceCategory || child.key == "new_version_available")
+        }
+    }
+
+    @Test fun `Twitch player type dialogs explain the request and keep their defaults`() {
+        val playback = inflate(R.xml.playback_preferences)
+        for ((key, defaultValue) in mapOf("token_playertype" to "site", "token_playertype_video" to "channel_home_live")) {
+            val field = requireNotNull(playback.findPreference<EditTextPreference>(key))
+            assertEquals(context.getString(R.string.twitch_player_type_hint), field.dialogMessage)
+            assertEquals(defaultValue, field.text)
         }
     }
 

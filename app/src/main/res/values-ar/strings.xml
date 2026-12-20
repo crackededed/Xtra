@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">Activate notifications when following</string>
     <string name="account">Account</string>
     <string name="close">إغلاق</string>
+    <string name="chat_alternating_backgrounds">خلفيات متناوبة لرسائل الدردشة</string>
+    <string name="chat_alternating_backgrounds_summary">تظليل خفيف لكل رسالة ثانية، باستثناء الدردشة العائمة.</string>
+    <string name="twitch_player_type_hint">يرسل ThystTV هذه القيمة إلى Twitch عند طلب إذن التشغيل. لن يؤدي تغييرها إلى تبديل المشغّل على جهازك.</string>
 </resources>

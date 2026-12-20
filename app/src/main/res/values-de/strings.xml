@@ -727,4 +727,7 @@
     <string name="activate_notifications_when_following">Benachrichtigungen beim Folgen aktivieren</string>
     <string name="account">Konto</string>
     <string name="close">Schließen</string>
+    <string name="chat_alternating_backgrounds">Abwechselnde Chathintergründe</string>
+    <string name="chat_alternating_backgrounds_summary">Jede zweite Nachricht leicht schattieren, außer im schwebenden Chat.</string>
+    <string name="twitch_player_type_hint">ThystTV sendet diesen Wert an Twitch, um die Wiedergabe anzufordern. Der Player auf deinem Gerät bleibt unverändert.</string>
 </resources>

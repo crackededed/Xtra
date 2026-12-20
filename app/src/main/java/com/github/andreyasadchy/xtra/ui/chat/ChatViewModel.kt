@@ -145,6 +145,7 @@ class ChatViewModel @Inject constructor(
     private val messageStore = ChatMessageStore()
     private var lastMessageDrain = 0L
     val chatMessages: List<ChatMessage> = messageStore.messages
+    fun isAlternateRow(position: Int) = messageStore.isAlternateRow(position)
     val autoCompleteList = mutableListOf<Any?>()
     private val chatters = ConcurrentHashMap<String, Chatter>()
 

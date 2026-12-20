@@ -1,5 +1,15 @@
 # Roadmap
 
+## 1.8.2 / code 24
+
+- Fixed animated 7TV name paints covering usernames and adjacent message text (#168).
+- Optional alternating backgrounds for live and replay chat, preserving
+  message highlights and floating chat.
+- Explanations for the stream and video player type fields.
+
+The upgrade baseline is 1.8.1. Database version 36 stays unchanged. See
+[release notes](release-notes/1.8.2.md) and [signed upgrade checks](MANUAL_QA.md).
+
 ## 1.8.1 / code 23 (published December 17, 2026)
 
 - Local, account-scoped Continue Watching (**Resume**) shortcut in the Android TV
