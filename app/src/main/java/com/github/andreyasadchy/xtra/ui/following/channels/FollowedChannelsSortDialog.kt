@@ -23,6 +23,7 @@ class FollowedChannelsSortDialog : BottomSheetDialogFragment() {
         const val SORT_FOLLOWED_AT = "created_at"
         const val SORT_ALPHABETICALLY = "login"
         const val SORT_LAST_BROADCAST = "last_broadcast"
+        const val SORT_WATCHED = "watched"
 
         private const val SORT = "sort"
         private const val ORDER = "order"
@@ -62,6 +63,7 @@ class FollowedChannelsSortDialog : BottomSheetDialogFragment() {
                 SORT_FOLLOWED_AT -> R.id.time_followed
                 SORT_ALPHABETICALLY -> R.id.alphabetically
                 SORT_LAST_BROADCAST -> R.id.last_broadcast
+                SORT_WATCHED -> R.id.most_watched
                 else -> R.id.last_broadcast
             }
             val originalOrderId = when (args.getString(ORDER)) {
@@ -93,6 +95,7 @@ class FollowedChannelsSortDialog : BottomSheetDialogFragment() {
                     R.id.time_followed -> SORT_FOLLOWED_AT
                     R.id.alphabetically -> SORT_ALPHABETICALLY
                     R.id.last_broadcast -> SORT_LAST_BROADCAST
+                    R.id.most_watched -> SORT_WATCHED
                     else -> SORT_LAST_BROADCAST
                 },
                 sortBtn.text,

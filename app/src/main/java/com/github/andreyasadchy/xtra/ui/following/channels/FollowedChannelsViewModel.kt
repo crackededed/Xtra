@@ -15,6 +15,7 @@ import com.github.andreyasadchy.xtra.repository.LocalFollowChannelRepository
 import com.github.andreyasadchy.xtra.repository.OfflineRepository
 import com.github.andreyasadchy.xtra.repository.SortChannelRepository
 import com.github.andreyasadchy.xtra.repository.datasource.FollowedChannelsDataSource
+import com.github.andreyasadchy.xtra.ui.stats.StatsRepository
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.prefs
@@ -36,6 +37,7 @@ class FollowedChannelsViewModel @Inject constructor(
     private val bookmarksRepository: BookmarksRepository,
     private val graphQLRepository: GraphQLRepository,
     private val helixRepository: HelixRepository,
+    private val statsRepository: StatsRepository,
 ) : ViewModel() {
 
     val filter = MutableStateFlow<Filter?>(null)
@@ -60,6 +62,7 @@ class FollowedChannelsViewModel @Inject constructor(
                     FollowedChannelsSortDialog.SORT_FOLLOWED_AT -> "created_at"
                     FollowedChannelsSortDialog.SORT_ALPHABETICALLY -> "login"
                     FollowedChannelsSortDialog.SORT_LAST_BROADCAST -> "last_broadcast"
+                    FollowedChannelsSortDialog.SORT_WATCHED -> "watched"
                     else -> "last_broadcast"
                 },
                 order = when (selected?.order) {
@@ -83,6 +86,7 @@ class FollowedChannelsViewModel @Inject constructor(
                 },
                 networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
                 pinnedChannels = pinned,
+                loadWatchedSeconds = statsRepository::getWatchedSeconds,
             )
         }.flow
     }.cachedIn(viewModelScope)

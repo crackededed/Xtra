@@ -141,7 +141,8 @@ class FollowedVideosFragment : PagedListFragment(), Scrollable, Sortable, Videos
             ).show(childFragmentManager, null)
         }
         viewLifecycleOwner.lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // The tabs share one bar, and all of them are STARTED.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.sortText.collectLatest {
                     sortBar.sortText.text = it
                 }

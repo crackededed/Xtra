@@ -16,13 +16,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.paging.LoadState
+import androidx.paging.PagingData
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.CommonRecyclerViewLayoutBinding
+import com.github.andreyasadchy.xtra.databinding.SortBarBinding
 import com.github.andreyasadchy.xtra.model.ui.Stream
 import com.github.andreyasadchy.xtra.ui.common.PagedListFragment
 import com.github.andreyasadchy.xtra.ui.common.Scrollable
+import com.github.andreyasadchy.xtra.ui.common.Sortable
 import com.github.andreyasadchy.xtra.ui.common.StreamsAdapter
 import com.github.andreyasadchy.xtra.ui.common.StreamsCompactAdapter
 import com.github.andreyasadchy.xtra.ui.top.TopStreamsFragmentDirections
@@ -34,10 +37,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
-class FollowedStreamsFragment : PagedListFragment(), Scrollable {
+class FollowedStreamsFragment : PagedListFragment(), Scrollable, Sortable, FollowedStreamsSortDialog.OnFilter {
 
     private var _binding: CommonRecyclerViewLayoutBinding? = null
     private val binding get() = _binding!!
@@ -108,6 +112,7 @@ class FollowedStreamsFragment : PagedListFragment(), Scrollable {
 
     override fun initialize() {
         viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.loadSavedSort()
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.flow.collectLatest { pagingData ->
                     pagingAdapter.submitData(pagingData)
@@ -144,6 +149,35 @@ class FollowedStreamsFragment : PagedListFragment(), Scrollable {
                     if (!loading && !failed && requireContext().isNetworkAvailable) refreshQuietly(pagingAdapter)
                 }
             }
+        }
+    }
+
+    override fun setupSortBar(sortBar: SortBarBinding) {
+        sortBar.root.visibility = View.VISIBLE
+        sortBar.root.setOnClickListener {
+            val sort = viewModel.sort.value ?: return@setOnClickListener
+            FollowedStreamsSortDialog.newInstance(sort).show(childFragmentManager, null)
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            // The tabs share one bar, and all of them are STARTED.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.sort.filterNotNull().collectLatest { sort ->
+                    sortBar.sortText.text = getString(
+                        R.string.sort_by,
+                        getString(if (sort == FollowedStreamsSortDialog.SORT_WATCHED) R.string.most_watched_by_me else R.string.viewers_high),
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onSortSelected(sort: String, saveDefault: Boolean) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (sort != viewModel.sort.value) {
+                pagingAdapter.submitData(PagingData.empty())
+                viewModel.sort.value = sort
+            }
+            if (saveDefault) viewModel.saveSort(sort)
         }
     }
 

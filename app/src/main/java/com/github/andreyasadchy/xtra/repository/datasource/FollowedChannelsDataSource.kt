@@ -27,6 +27,7 @@ class FollowedChannelsDataSource(
     private val apiPref: List<String>,
     private val networkLibrary: String?,
     private val pinnedChannels: List<User> = emptyList(),
+    private val loadWatchedSeconds: suspend () -> Map<String, Long> = { emptyMap() },
 ) : PagingSource<Int, FollowedChannelRow>() {
     private var api: String? = null
     private var offset: String? = null
@@ -95,6 +96,13 @@ class FollowedChannelsDataSource(
                         return LoadResult.Error(it.throwable)
                     }
                     it as? LoadResult.Page
+                }?.let { first ->
+                    if (sort != "watched") return@let first
+                    when (val all = loadRemainingPages(first) { loadFromApi(api, params) }) {
+                        is LoadResult.Page -> all
+                        is LoadResult.Error -> return LoadResult.Error(all.throwable)
+                        is LoadResult.Invalid -> return LoadResult.Invalid()
+                    }
                 }
             } else null
             result?.data?.forEach { user ->
@@ -185,7 +193,9 @@ class FollowedChannelsDataSource(
                     }
                 }
             }
-            val sorted = if (order == "asc") {
+            val sorted = if (sort == "watched") {
+                list.sortedByWatched(loadWatchedSeconds(), ascending = order == "asc")
+            } else if (order == "asc") {
                 when (sort) {
                     "created_at" -> list.sortedWith(compareBy(nullsLast()) { it.followedAt })
                     "login" -> list.sortedWith(compareBy(nullsLast()) { it.login })

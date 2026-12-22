@@ -841,6 +841,11 @@ behavior remain unverified; emulator results are recorded separately in
 - [ ] Restart the app and check the pins still open the right channels. Test signed-out and signed-in separately, and check a different account starts with its own pins. An explicitly pinned channel remains a local shortcut until unpinned.
 - [ ] Pull to refresh and change sort with pins present. Unpin a channel and check it returns to the ordinary sorted list when followed. On TV, use D-pad Right to focus the pin, Center to toggle and Left to return to the row. Check the mirrored path in RTL, the accessible labels and large text on a compact phone.
 
+### Most watched by me
+
+- [ ] In Following → Live and Following → Channels, sort by "Most watched by me". The channels watched longest in ThystTV come first and pins stay on top in Channels. Save as default, restart and check both tabs keep their own choice.
+- [ ] With more than 100 followed channels, check that a favorite from the end of the list is at the top. Switch tabs, then leave the app and return: the bar names the sort of the tab on screen.
+
 ### Following view cleanup
 
 - [ ] Open available Following tabs, leave and return repeatedly, then rotate or
