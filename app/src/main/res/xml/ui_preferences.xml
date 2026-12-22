@@ -22,6 +22,14 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="ui_reverse_portrait"
+            android:summary="@string/reverse_portrait_summary"
+            android:title="@string/reverse_portrait"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
     </PreferenceCategory>
 
     <PreferenceCategory
