@@ -1095,6 +1095,8 @@ live and replay on the default player at both a high and low quality.
   still open. A message deleted, or a viewer timed out, before its moment never appears.
 - [ ] Repeat in a very fast chat for 10 minutes, after losing the network for 30 seconds,
   after minimize/restore and PiP, with floating chat, and after switching to another channel.
+- [ ] Minimize the player, open another channel's Chat tab for a minute, return and rewind: the
+  first channel's chat is complete. While rewound, Disconnect stops chat and Reconnect continues it.
 - [ ] Rewind then Go live repeatedly: it keeps the buffer. Stream switching replaces it.
   Close the player: `cache/live-dvr` empties within about 30 seconds. VoD or clip: at once.
 - [ ] Minimize, restore, PiP, background and rotate during replay and at its end. A replay

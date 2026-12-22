@@ -203,10 +203,15 @@ class LiveDvr internal constructor(cacheDir: File, private val scope: CoroutineS
      * The chat to keep with this channel's video. Chat connects before the player starts capturing
      * and again for each rewind and "Go live", so it is found by channel, not handed over.
      */
-    fun chatLog(channel: String): LiveChatLog = synchronized(lock) {
+    fun openChatLog(channel: String): LiveChatLog = synchronized(lock) {
         chat?.takeIf { it.first == channel }?.second ?: LiveChatLog {
             synchronized(lock) { session?.takeIf { it.channel == channel }?.buffer }?.oldestBroadcastTimeMs()
         }.also { chat = channel to it }
+    }
+
+    /** The log for a connected chat, or null once another channel's chat has taken over: its last messages can arrive late. */
+    fun chatLog(channel: String): LiveChatLog? = synchronized(lock) {
+        if (chat == null || chat?.first == channel) openChatLog(channel) else null
     }
 
     /** Whether the replay just prepared knows when its video was broadcast. */

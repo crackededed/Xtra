@@ -25,6 +25,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [23, 28])
@@ -84,11 +85,14 @@ class ChatNetworkRestorationTest {
         val liveDvr: LiveDvr = mock { on { chatLog("123") } doReturn log }
         val model = model(player, liveDvr)
         ReflectionHelpers.setField(model, "savedChatChannel", "123")
-        ReflectionHelpers.setField(model, "chatReadJob", Job())
+        ReflectionHelpers.setField(model, "recentMessagesLoaded", true)
+        val looper = shadowOf(Looper.getMainLooper())
         try {
-            model.onNetworkLost()
-            model.resumeLive("123", "example")
-            shadowOf(Looper.getMainLooper()).idle()
+            model.onChatJoined("123", "example")
+            looper.idle()
+            verify(player, never()).loadRecentMessages(any(), any(), any())
+            model.onChatJoined("123", "example")
+            looper.idle()
             assertEquals(listOf("seen", "missed"), log.between(0, 5000).map { it.id })
             assertTrue(model.chatMessages.isEmpty())
         } finally {
@@ -97,6 +101,34 @@ class ChatNetworkRestorationTest {
                 if (original == null) remove(C.CHAT_USE_GQL_RECENT_MESSAGES)
                 else putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, original)
             }
+        }
+    }
+
+    @Test fun `disconnecting stops the chat of a rewind and reconnecting continues it`() {
+        val log = LiveChatLog { null }
+        log.add(ChatMessage(id = "1", message = "hello", timestamp = 1000))
+        val liveDvr: LiveDvr = mock { on { openChatLog("123") } doReturn log }
+        val model = model(liveDvr = liveDvr)
+        val looper = shadowOf(Looper.getMainLooper())
+        var now = 1000L
+        ReflectionHelpers.setField(model, "savedChatChannel", "123")
+        model.rewindClock = { now }
+        try {
+            model.startLiveChatReplay()
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals(listOf("1"), model.chatMessages.map { it.id })
+
+            model.disconnect()
+            log.add(ChatMessage(id = "2", message = "later", timestamp = 2000))
+            now = 3000
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals("only the notice", listOf<String?>(null), model.chatMessages.map { it.id })
+
+            model.startLiveChatReplay()
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals(listOf("1", "2"), model.chatMessages.map { it.id })
+        } finally {
+            ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
         }
     }
 
