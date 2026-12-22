@@ -498,6 +498,7 @@ Required on a physical phone with the default Media3 backend:
 ### Mini-player list clearance
 
 - [ ] Minimize a live stream above Following, Search and Saved. Scroll to the last row and activate it. Restore or close the mini-player and check the bottom space clears.
+- [ ] On a foldable or tablet, rows stay visible beside the mini-player while scrolling. On a channel page, swipe between Videos and Chat: the newest chat message stays above the mini-player.
 - [ ] Move a freely positioned mini-player to the other bottom corner and then toward the top. Check RTL, rotation, foldable/tablet, TV focus and navigation tabs hidden.
 - [ ] With free positioning off, fling the mini-player down to close it. A tap restores and horizontal dismissal still works. Slow or upward drags past touch slop, canceled downward gestures and a second finger joining a downward swipe leave the mini-player in place. With free positioning on, a downward drag still moves the player.
 - [ ] Try scrolling the feed near the mini-player edge. Check that flings starting on the list scroll the feed and that touch near the edge does not dismiss playback accidentally.
