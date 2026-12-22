@@ -67,7 +67,7 @@ class ChatNetworkRestorationTest {
     }
 
     private fun model(player: PlayerRepository = mock()) = spy(ChatViewModel(RuntimeEnvironment.getApplication(),
-        mock(), mock(), mock(), player, null, Json)).also {
+        mock(), mock(), mock(), player, null, Json, mock())).also {
         doNothing().whenever(it).startLiveChat(anyOrNull(), any())
     }
 

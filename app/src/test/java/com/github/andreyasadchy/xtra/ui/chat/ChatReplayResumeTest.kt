@@ -32,7 +32,7 @@ import java.util.UUID
 class ChatReplayResumeTest {
     private val repository = mock<GraphQLRepository>()
     private val model = ChatViewModel(RuntimeEnvironment.getApplication(), mock(),
-        repository, mock(), mock(), null, Json)
+        repository, mock(), mock(), null, Json, mock())
     private var position: Long? = 90_000
     private fun createReplay() = model.startReplayChat("fixture-vod", 5, null,
         { position }, { 1.5f }, "123", "example")

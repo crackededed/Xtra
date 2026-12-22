@@ -833,6 +833,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     /** Playing the viewer's own saved video, which exists only for this playback session. */
     internal fun isLocalReplay(): Boolean = arguments?.getBoolean(LiveRewind.LOCAL) == true
 
+    /** When the moment on screen was broadcast, once the replay is what the player shows. */
+    internal fun getLocalReplayBroadcastTime(): Long? {
+        if (!isLocalReplay() || !viewModel.started || viewModel.liveRewindPending) return null
+        return getCurrentPosition()?.let(liveDvr::replayBroadcastTimeMs)
+    }
+
     /** Its video is on disk, so starting one can't wait for a connection. */
     override val initializeWhileOffline: Boolean get() = isLocalReplay()
 
@@ -2267,6 +2273,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 chatFragment = currentChatFragment
             } else {
                 val fragment = createChatFragment()
+                if (isLocalReplay() && fragment?.followsRewind() == false && !requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)) {
+                    Toast.makeText(requireContext(), R.string.live_dvr_chat_stays_live, Toast.LENGTH_LONG).show()
+                }
                 if (fragment != null) {
                     childFragmentManager.beginTransaction().replace(R.id.chatFragmentContainer, fragment).commit()
                 }
@@ -5353,12 +5362,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 requireArguments().getString(KEY_CHANNEL_NAME),
                 requireArguments().getString(KEY_STREAM_ID)
             )
-            // A local replay has no recorded chat to follow, so the channel's chat stays live.
+            // A local replay shows the chat saved with its video. Without broadcast times chat stays live.
             VIDEO -> if (isLocalReplay()) ChatFragment.newInstance(
                 requireArguments().getString(KEY_CHANNEL_ID),
                 requireArguments().getString(KEY_CHANNEL_LOGIN),
                 requireArguments().getString(KEY_CHANNEL_NAME),
-                liveRewindOrigin()?.id
+                liveRewindOrigin()?.id,
+                followsRewind = liveDvr.replayHasBroadcastTimes()
             ) else ChatFragment.newInstance(
                 requireArguments().getString(KEY_CHANNEL_ID),
                 requireArguments().getString(KEY_CHANNEL_LOGIN),

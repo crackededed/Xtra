@@ -1087,7 +1087,14 @@ live and replay on the default player at both a high and low quality.
 - [ ] Quality: change it during live, then rewind across the change. Pictures continue
   with no error. The replay's quality menu shows a sensible label or stays hidden.
 - [ ] Replay controls: Download and Bookmark are hidden, Create clip isn't offered, the
-  position isn't saved, and speed controls work. Chat stays live.
+  position isn't saved, and speed controls work.
+- [ ] Chat in a local replay: on a stream that shows its chat in the picture, rewind 1 and 3
+  minutes and compare. Seek both ways, pause for a minute, play at 2x and change the
+  quality; chat follows each time without repeats. Go live shows live chat again.
+- [ ] While rewound, send a message: it shows at once and only once. Polls and predictions
+  still open. A message deleted, or a viewer timed out, before its moment never appears.
+- [ ] Repeat in a very fast chat for 10 minutes, after losing the network for 30 seconds,
+  after minimize/restore and PiP, with floating chat, and after switching to another channel.
 - [ ] Rewind then Go live repeatedly: it keeps the buffer. Stream switching replaces it.
   Close the player: `cache/live-dvr` empties within about 30 seconds. VoD or clip: at once.
 - [ ] Minimize, restore, PiP, background and rotate during replay and at its end. A replay

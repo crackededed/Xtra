@@ -2,7 +2,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- New feature copy intentionally falls back to English until translations are vetted. -->
     <string name="live_dvr" tools:ignore="MissingTranslation">Local rewind buffer</string>
-    <string name="live_dvr_summary" tools:ignore="MissingTranslation">Saves live video you’re watching on this device, so you can rewind when the broadcast has no recording. Needs at least 1 GB of free storage and uses the default player. Starts with the next stream you open; rewinding keeps downloading while you watch.</string>
+    <string name="live_dvr_summary" tools:ignore="MissingTranslation">Saves the live video you’re watching and its chat on this device, so you can rewind when the broadcast has no recording. Needs at least 1 GB of free storage and uses the default player. Starts with the next stream you open; rewinding keeps downloading while you watch.</string>
+    <string name="live_dvr_chat_stays_live" tools:ignore="MissingTranslation">This saved video doesn’t say when it was broadcast, so chat stays live.</string>
     <string name="live_dvr_size" tools:ignore="MissingTranslation">Buffer size</string>
     <string name="live_dvr_title" tools:ignore="MissingTranslation">Replay · %1$s</string>
     <string name="live_dvr_partial" tools:ignore="MissingTranslation">Only %1$s is saved on this device.</string>

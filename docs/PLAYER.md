@@ -774,6 +774,19 @@ default Media3 backend. On the others the buffer stays empty and only recordings
 - The replay playlist has no PROGRAM-DATE-TIME, which would switch on Exo's live speed
   control, and its target duration is at least 6 seconds.
 
+Chat follows the replay. While the setting is on, `ChatViewModel` also puts every live message
+in `LiveChatLog`, which `LiveDvr` keeps for the channel next to its video, with at most
+15,000 messages and nothing more than a minute older than the oldest video. During a local
+replay the live chat connection stays open, so sending, polls and predictions work, but
+received messages only go to the log. `LiveChatReplay` asks four times a second when the
+moment on screen was broadcast and shows the messages up to it. That one question covers
+pause, speed and seeking. `DvrTimeline` answers it from each segment's own
+PROGRAM-DATE-TIME, because gaps make a single offset wrong. Recent chat loaded on a new
+connection fills the short gap of the handoff. The viewer's own new messages show at once.
+Messages a moderator deletes, and those of timed-out or banned viewers, leave the log even
+when their notices are hidden. If the video has no broadcast times, chat stays live and a
+toast says so.
+
 `LiveDvr` owns one session per channel and outlives player fragments, because a rewind
 and Go live each replace the fragment and source: closing a source starts a 30-second
 grace period that the matching next start cancels. Anything else deletes the session.
@@ -783,8 +796,9 @@ falls below 150% of its low-storage threshold (at most 750 MB), which an emulato
 in practice, so capture evicts and stops below 1 GB free. If the cache is cleared anyway,
 the buffer starts over; a replay in progress fails its next read and returns to live.
 
-Known limits: ads are saved as they played; replay chat stays live; pausing or chat-only
-leaves a gap; the rewind distance is measured from the newest saved segment, a few seconds
+Known limits: ads are saved as they played; pausing or chat-only leaves a
+gap; chat has a gap for the time the app was in the background, beyond the recent chat
+Twitch returns, unless Keep chat open is on; the rewind distance is measured from the newest saved segment, a few seconds
 ahead of the viewer's position; a process death ends the replay and returns to live; a
 replay that falls back to live while offline starts a new buffer if the player stays blank
 past the 30-second grace period, since nothing starts until the network returns; changing
