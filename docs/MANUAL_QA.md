@@ -1232,6 +1232,17 @@ Launcher entry `ui/main/LaunchActivity.kt`
   hiding it in Player menu settings works. Check OkHttp, Cronet and HttpEngine network
   libraries, and that a stalled connection gives up instead of waiting indefinitely.
 
+### Long titles in the player
+
+- [ ] Live, VoD and clip with a title of 100+ characters: the line in the controls is
+  readable and ends with an ellipsis; tapping it shows the whole title. Check portrait,
+  landscape, 200% text and a tablet.
+- [ ] Close it with the button, Back and a tap outside. Minimize, enter PiP and switch
+  streams with it open: it goes away and playback continues.
+- [ ] A Spoiler Shield title: the first tap reveals it, the second opens it.
+- [ ] Android TV: the title can be reached with the D-pad on live, VoD and clips; OK opens
+  the whole title and Back closes it.
+
 ### VoD seek previews (performance stack)
 
 - [ ] Finished online VoD: drag slowly, quickly and across sprite-sheet boundaries;
