@@ -53,6 +53,7 @@ import com.github.andreyasadchy.xtra.util.tokenPrefs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -89,6 +90,8 @@ class ChatViewModel @Inject constructor(
     private var chatWriteWebSocket: ChatWriteWebSocket? = null
     private var chatReadJob: Job? = null
     private var chatWriteJob: Job? = null
+    private var recentMessagesJob: Job? = null
+    private var recentMessagesChannel: Pair<String?, String>? = null
     private var eventSub: EventSubWebSocket? = null
     private var hermesWebSocket: HermesWebSocket? = null
     private var pubSubJob: Job? = null
@@ -181,6 +184,11 @@ class ChatViewModel @Inject constructor(
     fun resumeLive(channelId: String?, channelLogin: String?) {
         if ((chatReadJob?.isActive == false) && channelLogin != null && autoReconnect) {
             startLiveChat(channelId, channelLogin)
+            if (recentMessagesChannel == (channelId to channelLogin) &&
+                applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)
+            ) {
+                loadRecentMessages(applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin)
+            }
         }
     }
 
@@ -578,7 +586,11 @@ class ChatViewModel @Inject constructor(
     }
 
     fun loadRecentMessages(networkLibrary: String?, channelId: String?, channelLogin: String) {
-        viewModelScope.launch {
+        val channel = channelId to channelLogin
+        if (recentMessagesJob?.isActive == true && recentMessagesChannel == channel) return
+        recentMessagesJob?.cancel()
+        recentMessagesChannel = channel
+        recentMessagesJob = viewModelScope.launch {
             try {
                 val limit = applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100)
                 val list = mutableListOf<ChatMessage>()
@@ -610,11 +622,15 @@ class ChatViewModel @Inject constructor(
                         else -> null
                     }?.let { list.addWithReplyHeader(it) }
                 }
-                if (list.isNotEmpty() && messageStore.prepend(list)) {
+                if (isActive && list.isNotEmpty() && messageStore.prepend(list)) {
                     scheduleMessageDrain()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-
+            } finally {
+                // A canceled request can be retried on reconnect. Completed history is already delivered.
+                if (isActive) recentMessagesChannel = null
             }
         }
     }
@@ -720,6 +736,7 @@ class ChatViewModel @Inject constructor(
 
     fun startLiveChat(channelId: String?, channelLogin: String) {
         stopLiveChat()
+        if (recentMessagesChannel != (channelId to channelLogin)) recentMessagesChannel = null
         started = true
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(applicationContext, true)
         val helixHeaders = TwitchApiHelper.getHelixHeaders(applicationContext)
@@ -832,6 +849,8 @@ class ChatViewModel @Inject constructor(
     }
 
     fun stopLiveChat() {
+        recentMessagesJob?.cancel()
+        recentMessagesJob = null
         if (started) {
             started = false
             // Cleanup runs asynchronously; it must never read a replacement session.
@@ -893,6 +912,7 @@ class ChatViewModel @Inject constructor(
 
     fun disconnect() {
         stopLiveChat()
+        recentMessagesChannel = null
         raid.reset()
         poll.reset()
         prediction.reset()
