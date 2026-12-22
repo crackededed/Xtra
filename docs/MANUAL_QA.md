@@ -246,6 +246,10 @@ token. Voting uses the tester's free poll vote and their Channel Points.
   "Voting…", a vote notice and "You predicted …" are announced.
 - [ ] Results after the poll ends: the winner is marked and no buttons remain.
 
+### Prediction retries after a balance refusal
+
+- [ ] After Twitch fails to confirm a spend, retry the same amount. An insufficient-points or maximum-points response leaves that amount locked and only offers the same retry. A confirmed duplicate shows the spend as placed.
+
 ### 1.7.1 signed release candidate
 
 On November 28 the maintainer tested the floating chat v2 debug build on a physical

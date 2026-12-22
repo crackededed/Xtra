@@ -177,7 +177,10 @@ class ChatVotingViewModel @Inject constructor(
                 null
             }
             if (revision != requestRevision) return@launch
-            _sheet.value = _sheet.value.copy(busy = false, balance = balance, notice = if (balance == null) PredictionNotice.LOAD_FAILED else _sheet.value.notice)
+            val notice = if (balance == null &&
+                state.notice != PredictionNotice.UNCONFIRMED && state.notice != PredictionNotice.UNCONFIRMED_OTHER
+            ) PredictionNotice.LOAD_FAILED else state.notice
+            _sheet.value = _sheet.value.copy(busy = false, balance = balance, notice = notice)
         }
     }
 
@@ -244,9 +247,11 @@ class ChatVotingViewModel @Inject constructor(
                 }
                 // A retry stands for the earlier, unclear try. An answer from before the prediction
                 // was looked at says nothing about that try, so its id stays the only one allowed.
+                // A balance refusal can also reflect points spent by the earlier try.
+                val ambiguousBalance = retry != null && result is ChatVoteResult.Refused && result.code in BALANCE_CHANGED
                 val settled = when (result) {
                     ChatVoteResult.Unknown -> false
-                    is ChatVoteResult.Refused -> retry == null || !notLookedAt(result.code)
+                    is ChatVoteResult.Refused -> retry == null || (!notLookedAt(result.code) && !ambiguousBalance)
                     is ChatVoteResult.Done -> true
                 }
                 if (settled) {
@@ -261,8 +266,11 @@ class ChatVotingViewModel @Inject constructor(
                 _sheet.value = when (result) {
                     is ChatVoteResult.Done -> _sheet.value.copy(busy = false, sending = false, placed = true, balance = null)
                     is ChatVoteResult.Refused -> _sheet.value.copy(
-                        busy = false, sending = false, notice = predictionNotice(result.code),
-                        pointsLeft = if (result.maxPoints != null && result.pointsSpent != null) (result.maxPoints - result.pointsSpent).coerceAtLeast(0) else null,
+                        busy = false, sending = false,
+                        notice = if (ambiguousBalance) PredictionNotice.UNCONFIRMED else predictionNotice(result.code),
+                        pointsLeft = if (!ambiguousBalance && result.maxPoints != null && result.pointsSpent != null) {
+                            (result.maxPoints - result.pointsSpent).coerceAtLeast(0)
+                        } else null,
                     )
                     ChatVoteResult.Unknown -> _sheet.value.copy(busy = false, sending = false, notice = PredictionNotice.UNCONFIRMED)
                 }
