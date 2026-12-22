@@ -168,10 +168,10 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, startTime: Int = 0, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?) {
+    fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, startTime: Int = 0, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, isRecordingGrowing: () -> Boolean = { false }) {
         if (chatReplayManager == null && chatReplayManagerLocal == null) {
             messageStore.limit = applicationContext.prefs().getInt(C.CHAT_LIMIT, 600)
-            startReplayChat(videoId, startTime, chatUrl, getCurrentPosition, getCurrentSpeed, channelId, channelLogin)
+            startReplayChat(videoId, startTime, chatUrl, getCurrentPosition, getCurrentSpeed, channelId, channelLogin, isRecordingGrowing)
             if (videoId != null) {
                 loadEmotes(channelId, channelLogin)
             }
@@ -194,9 +194,9 @@ class ChatViewModel @Inject constructor(
         stopLiveChat()
     }
 
-    fun resumeReplay(channelId: String?, channelLogin: String?, chatUrl: String?, videoId: String?, startTime: Int, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?) {
+    fun resumeReplay(channelId: String?, channelLogin: String?, chatUrl: String?, videoId: String?, startTime: Int, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, isRecordingGrowing: () -> Boolean = { false }) {
         if (chatReplayManager?.isActive == false || chatReplayManagerLocal?.isActive == false) {
-            startReplayChat(videoId, startTime, chatUrl, getCurrentPosition, getCurrentSpeed, channelId, channelLogin)
+            startReplayChat(videoId, startTime, chatUrl, getCurrentPosition, getCurrentSpeed, channelId, channelLogin, isRecordingGrowing)
             // Playback can remain READY through PiP/background, without another state event.
             // Wait for the existing READY hook if the controller's position is not known yet.
             if (getCurrentPosition() != null) {
@@ -2255,7 +2255,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun startReplayChat(videoId: String?, startTime: Int, chatUrl: String?, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, channelId: String?, channelLogin: String?) {
+    fun startReplayChat(videoId: String?, startTime: Int, chatUrl: String?, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, channelId: String?, channelLogin: String?, isRecordingGrowing: () -> Boolean = { false }) {
         stopReplayChat()
         if (!chatUrl.isNullOrBlank()) {
             chatReplayManagerLocal = ChatReplayManagerLocal(
@@ -2279,6 +2279,7 @@ class ChatViewModel @Inject constructor(
                     getCurrentSpeed = getCurrentSpeed,
                     coroutineScope = viewModelScope,
                     listener = ChatReplayListener(),
+                    isRecordingGrowing = isRecordingGrowing,
                 )
             }
         }

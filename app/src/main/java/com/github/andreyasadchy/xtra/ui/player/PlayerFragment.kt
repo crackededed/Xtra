@@ -346,6 +346,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     override fun getPlayerVideoType() = videoType
     override fun getCurrentPosition(): Long? = null
     override fun getDuration(): Long = 0L
+
+    /** Playing the recording of a broadcast that is still going, so more of it and its chat will follow. */
+    open fun isRecordingGrowing(): Boolean = liveRewindOrigin() != null && !isLocalReplay()
     override fun getCurrentSpeed(): Float? = null
     open fun getCurrentVolume(): Float? = null
     open fun playPause() {}
