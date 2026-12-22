@@ -109,7 +109,7 @@ Floating chat keeps chat on screen during full-screen playback, so the video doe
 - Swipe for seek, speed, brightness and volume. Swipe sideways in landscape to show or hide chat.
 - Pinch between Fit and Fill; enable extended zoom to magnify further and drag the picture.
 - Rewind through the broadcast's recording, including **Watch last 3 minutes**, then return with Go live.
-- Optional **local rewind buffer** for streams without a recording: 250 MB–2 GB, default player only, at least 1 GB free storage. It keeps video from the current viewing session and clears shortly after leaving; it does not keep replay chat.
+- Optional **local rewind buffer** for streams without a recording: 250 MB–2 GB, default player only, at least 1 GB free storage. It keeps video from the current viewing session and clears shortly after leaving. Rewinding shows the chat from that moment.
 - Exact quality picks by resolution, frame rate, codec and bitrate, including a metered Wi-Fi default. Quality, Speed, Stream volume and More use consistent overlays.
 - A 16:9 mini-player, background audio, and optional read-only live chat below portrait PiP video.
 

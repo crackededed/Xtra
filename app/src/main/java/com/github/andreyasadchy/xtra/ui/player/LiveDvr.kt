@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.github.andreyasadchy.xtra.ui.chat.LiveChatLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -164,6 +165,7 @@ class LiveDvr internal constructor(cacheDir: File, private val scope: CoroutineS
     private val root = File(cacheDir, DIRECTORY)
     private val lock = Any()
     private var session: Session? = null
+    private var chat: Pair<String, LiveChatLog>? = null
 
     /**
      * Called for every live start. Returns the buffer to capture into, keeping what the same
@@ -196,6 +198,22 @@ class LiveDvr internal constructor(cacheDir: File, private val scope: CoroutineS
         session = Session(channel, maxBytes, directory, buffer, upstream)
         buffer
     }
+
+    /**
+     * The chat to keep with this channel's video. Chat connects before the player starts capturing
+     * and again for each rewind and "Go live", so it is found by channel, not handed over.
+     */
+    fun chatLog(channel: String): LiveChatLog = synchronized(lock) {
+        chat?.takeIf { it.first == channel }?.second ?: LiveChatLog {
+            synchronized(lock) { session?.takeIf { it.channel == channel }?.buffer }?.oldestBroadcastTimeMs()
+        }.also { chat = channel to it }
+    }
+
+    /** Whether the replay just prepared knows when its video was broadcast. */
+    fun replayHasBroadcastTimes(): Boolean = synchronized(lock) { session }?.buffer?.timeline?.hasTimes == true
+
+    /** When the video at this position of the current replay was broadcast. */
+    fun replayBroadcastTimeMs(positionMs: Long): Long? = synchronized(lock) { session }?.buffer?.timeline?.broadcastTimeMs(positionMs)
 
     /** Whether a media URL is the current local replay. */
     fun isReplayUri(uri: String?): Boolean = synchronized(lock) {
@@ -247,7 +265,10 @@ class LiveDvr internal constructor(cacheDir: File, private val scope: CoroutineS
     }
 
     /** A source that is neither this channel's live stream nor its replay. */
-    fun otherSourceStarted() = synchronized(lock) { clearLocked() }
+    fun otherSourceStarted() = synchronized(lock) {
+        clearLocked()
+        chat = null
+    }
 
     /** Could be the first half of a rewind or "Go live", so wait to see what starts next. */
     fun sourceClosed() = synchronized(lock) {
@@ -265,6 +286,8 @@ class LiveDvr internal constructor(cacheDir: File, private val scope: CoroutineS
     private fun clearLocked() {
         val current = session ?: return
         session = null
+        // Another channel's chat may already have connected.
+        if (chat?.first == current.channel) chat = null
         current.closing?.cancel()
         current.recorder?.cancel()
         scope.launch { current.buffer.close() }

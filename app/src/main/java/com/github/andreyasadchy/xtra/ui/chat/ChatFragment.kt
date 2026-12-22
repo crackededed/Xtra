@@ -739,13 +739,19 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         }
     }
 
+    fun followsRewind(): Boolean = arguments?.getBoolean(KEY_FOLLOWS_REWIND) == true
+
+    /** The chat of a local rewind is saved on the device, like its video. */
+    override val initializeWhileOffline: Boolean get() = followsRewind()
+
     override fun initialize() {
         if (!requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)) {
             val args = requireArguments()
             val channelId = args.getString(KEY_CHANNEL_ID)
             val channelLogin = args.getString(KEY_CHANNEL_LOGIN)
             if (args.getBoolean(KEY_IS_LIVE)) {
-                viewModel.startLive(requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin, args.getString(KEY_CHANNEL_NAME), args.getString(KEY_STREAM_ID))
+                if (followsRewind()) viewModel.rewindClock = (parentFragment as PlayerFragment)::getLocalReplayBroadcastTime
+                viewModel.startLive(requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin, args.getString(KEY_CHANNEL_NAME), args.getString(KEY_STREAM_ID), followsRewind())
             } else {
                 val videoId = args.getString(KEY_VIDEO_ID)
                 val startTime = args.getInt(KEY_START_TIME)
@@ -1357,6 +1363,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     override fun onDestroyView() {
         super.onDestroyView()
         viewModel.messageListener = null
+        viewModel.rewindClock = null
         followGlide?.cancel()
         followGlide = null
         ageFader?.dispose()
@@ -1417,8 +1424,9 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         private const val KEY_VIDEO_ID = "videoId"
         private const val KEY_CHAT_URL = "chatUrl"
         private const val KEY_START_TIME = "startTime"
+        private const val KEY_FOLLOWS_REWIND = "followsRewind"
 
-        fun newInstance(channelId: String?, channelLogin: String?, channelName: String?, streamId: String?): ChatFragment {
+        fun newInstance(channelId: String?, channelLogin: String?, channelName: String?, streamId: String?, followsRewind: Boolean = false): ChatFragment {
             return ChatFragment().apply {
                 arguments = Bundle().apply {
                     putBoolean(KEY_IS_LIVE, true)
@@ -1426,6 +1434,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                     putString(KEY_CHANNEL_LOGIN, channelLogin)
                     putString(KEY_CHANNEL_NAME, channelName)
                     putString(KEY_STREAM_ID, streamId)
+                    putBoolean(KEY_FOLLOWS_REWIND, followsRewind)
                 }
             }
         }

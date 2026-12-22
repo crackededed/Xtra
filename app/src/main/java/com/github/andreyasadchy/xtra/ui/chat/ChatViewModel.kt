@@ -33,6 +33,7 @@ import com.github.andreyasadchy.xtra.repository.GraphQLRepository
 import com.github.andreyasadchy.xtra.repository.HelixRepository
 import com.github.andreyasadchy.xtra.repository.PlayerRepository
 import com.github.andreyasadchy.xtra.repository.TranslateAllMessagesUsersRepository
+import com.github.andreyasadchy.xtra.ui.player.LiveDvr
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.chat.ChatReadIRC
@@ -81,6 +82,7 @@ class ChatViewModel @Inject constructor(
     private val playerRepository: PlayerRepository,
     private val trustManager: X509TrustManager?,
     private val json: Json,
+    private val liveDvr: LiveDvr,
 ) : ViewModel() {
 
     val integrity = MutableStateFlow<String?>(null)
@@ -106,6 +108,13 @@ class ChatViewModel @Inject constructor(
 
     private var chatReplayManager: ChatReplayManager? = null
     private var chatReplayManagerLocal: ChatReplayManagerLocal? = null
+
+    /** Set while live chat is kept for the local rewind buffer. */
+    @Volatile private var savedChatChannel: String? = null
+    @Volatile private var liveChatReplay: LiveChatReplay? = null
+
+    /** Broadcast time of the moment on screen during a local rewind. Set by [ChatFragment] while its view exists. */
+    var rewindClock: (() -> Long?)? = null
 
     val recentEmotes by lazy { playerRepository.loadRecentEmotesFlow() }
     val hasRecentEmotes = MutableStateFlow(false)
@@ -169,10 +178,12 @@ class ChatViewModel @Inject constructor(
     val autoCompleteList = mutableListOf<Any?>()
     private val chatters = ConcurrentHashMap<String, Chatter>()
 
-    fun startLive(networkLibrary: String?, channelId: String?, channelLogin: String?, channelName: String?, streamId: String?) {
+    fun startLive(networkLibrary: String?, channelId: String?, channelLogin: String?, channelName: String?, streamId: String?, followsRewind: Boolean = false) {
         if (chatReadIRC == null && chatReadWebSocket == null && eventSub == null && channelLogin != null) {
             messageStore.limit = applicationContext.prefs().getInt(C.CHAT_LIMIT, 600)
             this.streamId = streamId
+            savedChatChannel = (channelId ?: channelLogin).takeIf { applicationContext.prefs().getBoolean(C.PLAYER_LIVE_DVR, false) }
+            if (followsRewind) savedChatChannel?.let(::startLiveChatReplay)
             startLiveChat(channelId, channelLogin)
             addChatter(channelName)
             loadEmotes(channelId, channelLogin)
@@ -186,6 +197,19 @@ class ChatViewModel @Inject constructor(
                 loadUserEmotes(channelId)
             }
         }
+    }
+
+    /** Live chat stays connected during a local rewind, but what it receives waits in the log. */
+    private fun startLiveChatReplay(channel: String) {
+        val replay = LiveChatReplay(
+            log = liveDvr.chatLog(channel),
+            clock = { rewindClock?.invoke() },
+            ownUserId = applicationContext.tokenPrefs().getString(C.USER_ID, null)?.takeIf { it.isNotBlank() },
+            show = ::showMessage,
+            clear = ::clearChatMessages,
+        )
+        liveChatReplay = replay
+        viewModelScope.launch(Dispatchers.Main) { replay.run() }
     }
 
     fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, startTime: Int = 0, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, isRecordingGrowing: () -> Boolean = { false }) {
@@ -612,6 +636,7 @@ class ChatViewModel @Inject constructor(
             try {
                 val limit = applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100)
                 val list = mutableListOf<ChatMessage>()
+                val deleted = mutableListOf<(LiveChatLog) -> Unit>()
                 val twitchMessages = loadTwitchRecentMessages(networkLibrary, channelId, channelLogin)
                 // An empty list is Twitch's answer for a quiet chat, so it doesn't fall back.
                 if (twitchMessages != null) {
@@ -625,23 +650,31 @@ class ChatViewModel @Inject constructor(
                             } else null
                         }
                         message.contains("CLEARMSG") -> {
+                            val pair = RecentMessageUtils.parseClearMessage(message)
+                            pair.second?.let { targetId -> deleted += { it.remove(targetId) } }
                             if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARMSG, true)) {
-                                val pair = RecentMessageUtils.parseClearMessage(message)
                                 val deletedMessage = pair.second?.let { targetId -> list.find { it.id == targetId } }
                                 getClearMessage(pair.first, deletedMessage, applicationContext.prefs().getString(C.UI_NAME_DISPLAY, "0"))
                             } else null
                         }
                         message.contains("CLEARCHAT") -> {
-                            if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARCHAT, true)) {
-                                RecentMessageUtils.parseClearChat(applicationContext, message)
-                            } else null
+                            val notice = RecentMessageUtils.parseClearChat(applicationContext, message)
+                            deleted += { it.removeSentBy(notice.userId, notice.userLogin, notice.timestamp) }
+                            notice.takeIf { applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARCHAT, true) }
                         }
                         message.contains("NOTICE") -> RecentMessageUtils.parseNotice(applicationContext, message)
                         else -> null
                     }?.let { list.addWithReplyHeader(it) }
                 }
                 val visible = list.mapNotNull(messageFilter::visibleLine)
-                if (isActive && visible.isNotEmpty() && messageStore.prepend(visible)) {
+                if (isActive) {
+                    savedChatChannel?.let { channel ->
+                        val log = liveDvr.chatLog(channel)
+                        log.addHistory(visible)
+                        deleted.forEach { it(log) }
+                    }
+                }
+                if (isActive && liveChatReplay == null && visible.isNotEmpty() && messageStore.prepend(visible)) {
                     scheduleMessageDrain()
                 }
             } catch (e: CancellationException) {
@@ -735,9 +768,21 @@ class ChatViewModel @Inject constructor(
 
     fun onMessage(message: ChatMessage) {
         val visible = messageFilter.visibleLine(message) ?: return
-        if (messageStore.append(visible)) {
+        val saved = savedChatChannel?.let { liveDvr.chatLog(it).add(visible) } == true
+        // Notices about the connection or a failed message have no time, so they are never held back.
+        val replay = liveChatReplay
+        if (replay == null || !saved || replay.showsNow(visible)) showMessage(visible)
+    }
+
+    private fun showMessage(message: ChatMessage) {
+        if (messageStore.append(message)) {
             scheduleMessageDrain()
         }
+    }
+
+    /** Also when the notice about it is turned off: a rewind must not bring back what a moderator removed. */
+    private fun removeSavedMessages(notice: ChatMessage) {
+        savedChatChannel?.let { liveDvr.chatLog(it).removeSentBy(notice.userId, notice.userLogin, notice.timestamp) }
     }
 
     private fun clearChatMessages() {
@@ -987,21 +1032,25 @@ class ChatViewModel @Inject constructor(
         }
 
         override suspend fun onClearMessage(message: String) {
+            val result = ChatUtils.parseClearMessage(message)
+            val chatMessage = result.first
+            val targetId = result.second
+            val log = savedChatChannel?.let(liveDvr::chatLog)
+            val deletedMessage = targetId?.let { targetId ->
+                messageStore.find { it.id == targetId } ?: log?.find(targetId)
+            }
+            targetId?.let { log?.remove(it) }
             if (showClearMsg) {
-                val result = ChatUtils.parseClearMessage(message)
-                val chatMessage = result.first
-                val targetId = result.second
-                val deletedMessage = targetId?.let { targetId ->
-                    messageStore.find { it.id == targetId }
-                }
                 val clearMessage = getClearMessage(chatMessage, deletedMessage, nameDisplay)
                 onMessage(clearMessage)
             }
         }
 
         override suspend fun onClearChat(message: String) {
+            val notice = ChatUtils.parseClearChat(applicationContext, message)
+            removeSavedMessages(notice)
             if (showClearChat) {
-                onMessage(ChatUtils.parseClearChat(applicationContext, message))
+                onMessage(notice)
             }
         }
 
@@ -1119,8 +1168,10 @@ class ChatViewModel @Inject constructor(
         }
 
         override suspend fun onClearChat(event: JSONObject, timestamp: String?) {
+            val notice = EventSubUtils.parseClearChat(applicationContext, event, timestamp)
+            removeSavedMessages(notice)
             if (showClearChat) {
-                onMessage(EventSubUtils.parseClearChat(applicationContext, event, timestamp))
+                onMessage(notice)
             }
         }
 
