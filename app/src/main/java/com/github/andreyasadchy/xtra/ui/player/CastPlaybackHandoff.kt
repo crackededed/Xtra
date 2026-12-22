@@ -37,12 +37,14 @@ internal class CastPlaybackHandoff(
         ready()
         cancel
     },
+    private val receiverOnlyEnded: () -> Unit = {},
     private val transferOnline: (Player, Player, MediaItem) -> Unit = ::transferState,
 ) {
     private var source: MediaSource? = null
     private var factory: MediaSource.Factory? = null
     private var loader: CastPlaylistLoader? = null
     private var ownedItem: MediaItem? = null
+    private var receiverOnly = false
     /** Invalidates pending receiver playlist lookups whenever ownership or route changes. */
     private var request = 0
     val requestToken get() = request
@@ -61,6 +63,12 @@ internal class CastPlaybackHandoff(
         val lookup = pending
         pending = null
         if (to === local) {
+            if (receiverOnly) {
+                clear()
+                local.clearMediaItems()
+                receiverOnlyEnded()
+                return
+            }
             val snapshot = rejected ?: lookup
             rejected = null
             if (snapshot != null) {
@@ -123,6 +131,7 @@ internal class CastPlaybackHandoff(
     }
 
     private fun installSource(active: Player, prepared: MediaSource, startPositionMs: Long) {
+        receiverOnly = false
         request++
         cancelReceiverLoad?.invoke()
         cancelReceiverLoad = null
@@ -147,6 +156,11 @@ internal class CastPlaybackHandoff(
             if (startPositionMs == C.TIME_UNSET) local.setMediaSource(prepared)
             else local.setMediaSource(prepared, startPositionMs)
         }
+    }
+
+    /** The phone screen was closed with Keep casting after exit enabled. */
+    fun retainReceiverOnly() {
+        receiverOnly = true
     }
 
     /** Return false for a receiver item that this ThystTV session does not own. */
@@ -252,6 +266,7 @@ internal class CastPlaybackHandoff(
     }
 
     fun clear() {
+        receiverOnly = false
         request++
         cancelReceiverLoad?.invoke()
         cancelReceiverLoad = null

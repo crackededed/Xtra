@@ -85,6 +85,39 @@ class CastPlaybackHandoffTest {
         verifyNoInteractions(local)
     }
 
+    @Test fun `ending a retained receiver session never starts playback on a closed phone`() {
+        var ended = 0
+        val handoff = CastPlaybackHandoff(local, main = direct, background = direct, receiverOnlyEnded = { ended++ })
+        val source = source()
+        val item = source.mediaItem
+        handoff.setSource(remote, source)
+        whenever(remote.currentMediaItem).thenReturn(item)
+        whenever(remote.playWhenReady).thenReturn(true)
+        handoff.retainReceiverOnly()
+
+        handoff.transfer(remote, local) { fail("unexpected rejection") }
+
+        verify(local).clearMediaItems()
+        verify(local, never()).setMediaSource(any<MediaSource>(), any<Long>())
+        verify(local, never()).prepare()
+        verify(local, never()).playWhenReady = true
+        assertEquals(1, ended)
+    }
+
+    @Test fun `opening a new source after retaining cast permits its ordinary phone handoff`() {
+        handoff.setSource(remote, source())
+        handoff.retainReceiverOnly()
+        val next = source("https://example.com/next.mp4")
+        val nextItem = next.mediaItem
+        handoff.setSource(remote, next)
+        whenever(remote.currentMediaItem).thenReturn(nextItem)
+
+        handoff.transfer(remote, local) { fail("unexpected rejection") }
+
+        verify(local).setMediaSource(next, 42_000L)
+        verify(local).prepare()
+    }
+
     @Test fun `a saved position goes with the source on the phone and the receiver`() {
         val onPhone = source("https://example.com/phone.mp4")
         whenever(local.deviceInfo).thenReturn(DeviceInfo.UNKNOWN)

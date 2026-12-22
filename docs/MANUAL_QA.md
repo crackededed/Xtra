@@ -1439,6 +1439,13 @@ bright and dark video. Repeat the core rows with an RTL language.
 - [ ] Repeat local speed/quality, gestures, floating chat and system PiP. Cast is
   currently supported only by the default Media3 session backend.
 
+### Receiver stop after leaving ThystTV
+
+- [ ] On a physical Cast receiver, enable Keep casting after exit. Start a live channel, leave ThystTV and confirm the receiver keeps playing. End casting from the receiver and again from Android Cast controls in separate runs. The phone stays silent and no local item is left in the media notification.
+- [ ] Repeat leaving via the app's exit and by removing the task. Reopen ThystTV and open a different stream while still casting; with its player open, ending the receiver session follows the ordinary phone handoff. Check the existing Stop casting actions.
+- [ ] With Keep casting after exit enabled, leave while a replacement source is starting on the receiver, then end the receiver session. Check the phone stays silent. Repeat through sign-out while casting and check the receiver can still be stopped.
+- [ ] Check live and VoD, switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures and floating chat. Confirm foss local playback behaves as before.
+
 ## Evidence
 
 Screenshots, videos, logs, or APK links:
