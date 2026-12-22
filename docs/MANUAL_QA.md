@@ -495,6 +495,14 @@ Required on a physical phone with the default Media3 backend:
 - [ ] Speed/quality, brightness/volume/seek gestures and floating chat still work
   after restoring. Retest on the reporting physical device and tablet.
 
+### Mini-player list clearance
+
+- [ ] Minimize a live stream above Following, Search and Saved. Scroll to the last row and activate it. Restore or close the mini-player and check the bottom space clears.
+- [ ] Move a freely positioned mini-player to the other bottom corner and then toward the top. Check RTL, rotation, foldable/tablet, TV focus and navigation tabs hidden.
+- [ ] With free positioning off, fling the mini-player down to close it. A tap restores and horizontal dismissal still works. Slow or upward drags past touch slop, canceled downward gestures and a second finger joining a downward swipe leave the mini-player in place. With free positioning on, a downward drag still moves the player.
+- [ ] Try scrolling the feed near the mini-player edge. Check that flings starting on the list scroll the feed and that touch near the edge does not dismiss playback accidentally.
+- [ ] Check live and VoD playback, switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures and floating chat.
+
 ### 1.5.1 release candidate
 
 On October 27 the maintainer reported that upgrade, offline cold start and player
