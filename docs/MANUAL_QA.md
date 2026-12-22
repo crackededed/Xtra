@@ -892,6 +892,12 @@ and the local rewind buffer on at 1 GB.
 - [ ] Two-pane window: the Spoilers row is marked while its screen is open, including
   when opened from search.
 
+### Live chat delay
+
+- [ ] In Settings → Chat → Messages, set "Delay live chat" to 5 seconds and open a live stream. Chat follows about 5 seconds later than on another device. Your own messages, polls, predictions and raids appear at once. The latest messages don't flash up when the stream opens.
+- [ ] Change the delay while watching: a shorter one catches up, 0 shows what was waiting, a longer one leaves a short pause. A message a moderator deletes while it waits never appears.
+- [ ] A channel's Chat tab, VoD chat and a local rewind are not delayed. Disconnect and reconnect chat, minimize and restore, go to the background and back.
+
 ### Local chat filters
 
 - [ ] In Settings → Chat → Messages, enter a username and a word or phrase. Open a live channel and a VoD with replay chat. Matching usernames and words are hidden in incoming and loaded messages, including quoted reply headers. Polls, predictions and server notices remain available.

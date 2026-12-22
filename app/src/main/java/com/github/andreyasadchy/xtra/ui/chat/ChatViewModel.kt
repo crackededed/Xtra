@@ -113,6 +113,10 @@ class ChatViewModel @Inject constructor(
     @Volatile private var savedChatChannel: String? = null
     @Volatile private var liveChatReplay: LiveChatReplay? = null
     private var liveChatReplayJob: Job? = null
+    /** Chat runs ahead of the video, so this applies only where the video is: not on a channel page or in a rewind. */
+    private var canDelayChat = false
+    private val delayedChat = DelayedChat(SystemClock::elapsedRealtime, System::currentTimeMillis)
+    private var delayedChatJob: Job? = null
     private var hasJoinedChat = false
     private var recentMessagesLoaded = false
 
@@ -165,6 +169,7 @@ class ChatViewModel @Inject constructor(
         if (key == null || key == C.CHAT_FILTER_USERS || key == C.CHAT_FILTER_PHRASES) {
             messageFilter = readMessageFilter()
         }
+        if (key == null || key == C.CHAT_DELAY) updateChatDelay()
     }
 
     init {
@@ -188,6 +193,7 @@ class ChatViewModel @Inject constructor(
             savedChatChannel = (channelId ?: channelLogin).takeIf { savesChat && applicationContext.prefs().getBoolean(C.PLAYER_LIVE_DVR, false) }
             savedChatChannel?.let(liveDvr::openChatLog)
             if (followsRewind) startLiveChatReplay()
+            canDelayChat = savesChat && !followsRewind
             startLiveChat(channelId, channelLogin)
             addChatter(channelName)
             loadEmotes(channelId, channelLogin)
@@ -216,6 +222,22 @@ class ChatViewModel @Inject constructor(
         liveChatReplay = replay
         liveChatReplayJob?.cancel()
         liveChatReplayJob = viewModelScope.launch(Dispatchers.Main) { replay.run() }
+    }
+
+    internal fun updateChatDelay() {
+        delayedChat.delayMs = if (canDelayChat) chatPreferences.getInt(C.CHAT_DELAY, 0) * 1000L else 0L
+        if (delayedChat.delayMs == 0L || delayedChatJob?.isActive == true) return
+        delayedChatJob = viewModelScope.launch(Dispatchers.Main) {
+            while (delayedChat.isActive) {
+                delayedChat.release().forEach(::showMessage)
+                delay(DelayedChat.POLL_MS)
+            }
+        }
+    }
+
+    private fun isOwnMessage(message: ChatMessage): Boolean {
+        val userId = (message.replyParent ?: message).userId
+        return !userId.isNullOrBlank() && userId == applicationContext.tokenPrefs().getString(C.USER_ID, null)
     }
 
     fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, startTime: Int = 0, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, isRecordingGrowing: () -> Boolean = { false }) {
@@ -692,8 +714,9 @@ class ChatViewModel @Inject constructor(
                         deleted.forEach { it(log) }
                     }
                 }
-                if (isActive && !missedOnly && liveChatReplay == null && visible.isNotEmpty() && messageStore.prepend(visible)) {
-                    scheduleMessageDrain()
+                if (isActive && !missedOnly && liveChatReplay == null) {
+                    val shown = delayedChat.holdRecent(visible)
+                    if (shown.isNotEmpty() && messageStore.prepend(shown)) scheduleMessageDrain()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -789,7 +812,8 @@ class ChatViewModel @Inject constructor(
         val saved = savedChatChannel?.let(liveDvr::chatLog)?.add(visible) == true
         // Notices about the connection or a failed message have no time, so they are never held back.
         val replay = liveChatReplay
-        if (replay == null || !saved || replay.showsNow(visible)) showMessage(visible)
+        val waits = if (replay != null) saved && !replay.showsNow(visible) else delayedChat.isActive && !isOwnMessage(visible) && delayedChat.hold(visible)
+        if (!waits) showMessage(visible)
     }
 
     private fun showMessage(message: ChatMessage) {
@@ -798,9 +822,10 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** Also when the notice about it is turned off: a rewind must not bring back what a moderator removed. */
+    /** Also when the notice about it is turned off: a rewind or delay must not bring back what a moderator removed. */
     private fun removeSavedMessages(notice: ChatMessage) {
         savedChatChannel?.let(liveDvr::chatLog)?.removeSentBy(notice.userId, notice.userLogin, notice.timestamp)
+        delayedChat.removeSentBy(notice.userId, notice.userLogin)
     }
 
     private fun clearChatMessages() {
@@ -827,6 +852,7 @@ class ChatViewModel @Inject constructor(
     fun startLiveChat(channelId: String?, channelLogin: String) {
         stopLiveChat()
         if (recentMessagesChannel != (channelId to channelLogin)) recentMessagesChannel = null
+        updateChatDelay()
         started = true
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(applicationContext, true)
         val helixHeaders = TwitchApiHelper.getHelixHeaders(applicationContext)
@@ -1004,6 +1030,8 @@ class ChatViewModel @Inject constructor(
         stopLiveChat()
         liveChatReplayJob?.cancel()
         liveChatReplay = null
+        delayedChatJob?.cancel()
+        delayedChat.clear()
         recentMessagesChannel = null
         raid.reset()
         poll.reset()
@@ -1058,9 +1086,12 @@ class ChatViewModel @Inject constructor(
             val targetId = result.second
             val log = savedChatChannel?.let(liveDvr::chatLog)
             val deletedMessage = targetId?.let { targetId ->
-                messageStore.find { it.id == targetId } ?: log?.find(targetId)
+                messageStore.find { it.id == targetId } ?: delayedChat.find(targetId) ?: log?.find(targetId)
             }
-            targetId?.let { log?.remove(it) }
+            targetId?.let {
+                log?.remove(it)
+                delayedChat.remove(it)
+            }
             if (showClearMsg) {
                 val clearMessage = getClearMessage(chatMessage, deletedMessage, nameDisplay)
                 onMessage(clearMessage)

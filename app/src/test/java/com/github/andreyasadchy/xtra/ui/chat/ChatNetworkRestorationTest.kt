@@ -11,6 +11,7 @@ import com.github.andreyasadchy.xtra.ui.player.LiveDvr
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.chat.ChatReadWebSocket
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
@@ -128,6 +129,40 @@ class ChatNetworkRestorationTest {
             looper.idleFor(Duration.ofSeconds(1))
             assertEquals(listOf("1", "2"), model.chatMessages.map { it.id })
         } finally {
+            ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
+        }
+    }
+
+    @Test fun `live chat waits for the chosen delay, but the viewer's own message does not`() {
+        val context = RuntimeEnvironment.getApplication()
+        context.prefs().edit().putInt(C.CHAT_DELAY, 5).commit()
+        context.tokenPrefs().edit().putString(C.USER_ID, "me").commit()
+        val model = model()
+        val looper = shadowOf(Looper.getMainLooper())
+        fun shown() = model.chatMessages.map { it.id }
+        fun receive(id: String, user: String = "other") =
+            model.onMessage(ChatMessage(id = id, userId = user, message = id, timestamp = System.currentTimeMillis()))
+        try {
+            model.updateChatDelay()
+            receive("a channel page is not delayed")
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals(1, shown().size)
+
+            ReflectionHelpers.setField(model, "canDelayChat", true)
+            model.updateChatDelay()
+            receive("1")
+            receive("mine", user = "me")
+            looper.idleFor(Duration.ofSeconds(2))
+            assertEquals(listOf("mine"), shown().drop(1))
+            looper.idleFor(Duration.ofSeconds(4))
+            assertEquals(listOf("mine", "1"), shown().drop(1))
+
+            receive("2")
+            context.prefs().edit().putInt(C.CHAT_DELAY, 0).commit()
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals(listOf("mine", "1", "2"), shown().drop(1))
+        } finally {
+            context.tokenPrefs().edit().remove(C.USER_ID).commit()
             ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
         }
     }
