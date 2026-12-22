@@ -825,6 +825,23 @@ A replaced token stays valid for what is already on screen, and is revoked at th
 app start or on logout. A grant refresh that finishes after the grant changed is
 discarded and revoked, and a refusal only clears the grant that request used.
 
+## Replay chat paging
+
+`ChatReplayManager` loads VoD chat a page at a time. A failed page is retried after
+2, 5, 10, 20 and 30 seconds and then every minute while the replay runs, since only
+a delivered message asks for the next page and nothing else would restart it.
+
+The recording of a running broadcast keeps growing, so its last page is not final.
+Twitch gives that page an empty cursor, and a request without a cursor returns the
+start of the recording. The manager therefore asks again by time offset, at most
+every 10 seconds, and drops messages it already has by ID.
+`PlayerFragment.isRecordingGrowing` decides this: Media3 and ExoPlayer use the
+playlist. Before it is loaded, while casting and on MediaPlayer, any recording opened
+from live rewind counts as growing. A finished VoD
+stops asking after its last page.
+
+`ChatReplayManagerTest` covers retries, seeks, empty pages and a growing recording.
+
 ## VoD seek previews
 
 `SeekPreview` draws a frame from a Twitch storyboard sprite sheet while the seek

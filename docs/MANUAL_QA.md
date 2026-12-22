@@ -1032,6 +1032,17 @@ Turn on Player settings → Gestures → Extended zoom.
   MediaPlayer alternative still opens and switches correctly. Cover an older
   Android device as well as current Android, plus TV and foldable/window changes.
 
+### Replay chat that keeps going
+
+- [ ] VoD: watch until chat moves, turn the network off long enough for chat to run
+  out while the video still plays from its buffer, then turn it on. Chat continues
+  without seeking or reopening the player.
+- [ ] Rewind a busy live channel through its recording and watch for at least 10
+  minutes: chat keeps following the video, without repeated messages.
+- [ ] Seek back and forward, change speed, pause for a minute, minimize/restore and
+  use PiP during both: chat matches the new position and does not double.
+- [ ] Watch a VoD to its end: chat stops normally. Go live returns to live chat.
+
 ### Portrait live rewind (performance stack)
 
 - [ ] Portrait live player: the bottom-left rewind action opens the existing
