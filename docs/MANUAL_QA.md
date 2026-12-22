@@ -1246,6 +1246,12 @@ Launcher entry `ui/main/LaunchActivity.kt`
 - [ ] Android TV: the title can be reached with the D-pad on live, VoD and clips; OK opens
   the whole title and Back closes it.
 
+### VoD chapter shortcut
+
+- [ ] With Chapters enabled in player buttons, open a VoD that changed categories. In portrait and landscape, Chapters opens the existing chapter sheet and selecting a row seeks. Check Android TV focus, compact and wide phone layouts, and 200% text.
+- [ ] A VoD with no chapters leaves the action hidden. Disable the player button and enable Chapters in More; the action is reachable there.
+- [ ] Spoiler-free mode hides chapter times and durations as before. Check live and VoD, switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures and floating chat.
+
 ### VoD seek previews (performance stack)
 
 - [ ] Finished online VoD: drag slowly, quickly and across sprite-sheet boundaries;
