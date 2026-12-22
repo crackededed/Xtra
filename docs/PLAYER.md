@@ -990,10 +990,10 @@ fragment manager restored after the activity was recreated. The strip takes the
 navigation bar's side insets and, when every tab is hidden, the system bars' bottom
 inset; like the navigation bar, it stays behind the keyboard.
 
-Known gap, older than the strip: with no player open, a session ended elsewhere
-(stopped on the TV, or from the system's Cast controls or another app) still hands
-the stream to the phone, which plays it with no screen; the notification is the
-only control then.
+When the phone app leaves a receiver playing with Keep casting after exit, its
+source is retained for the receiver only. Ending that session from the TV or
+system Cast controls clears the retained source instead of starting local media.
+Opening a new source in the app restores the ordinary phone handoff behavior.
 
 Both route transfers and already-remote source switches apply the same URL
 eligibility policy. Local-only URLs are rejected before retained source/factory

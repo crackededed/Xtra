@@ -34,6 +34,10 @@ internal object PlaybackSessionOwner {
         hasMedia() && it.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
     } == true
 
+    fun retainCurrentReceiver() {
+        if (hasRemoteMedia()) bridge?.get()?.handoff?.retainReceiverOnly()
+    }
+
     /**
      * Stops casting from outside the player (Settings): the playback service clears the receiver
      * and its own media before the session ends. False when no service runs.

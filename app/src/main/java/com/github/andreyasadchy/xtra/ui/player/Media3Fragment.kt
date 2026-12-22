@@ -1273,6 +1273,7 @@ class Media3Fragment : PlayerFragment() {
         val controller = player
         if (keepCasting && isRemotePlayback() && controller?.currentMediaItem != null) {
             // Leave the receiver playing; the service and its notification keep control.
+            PlaybackSessionOwner.retainCurrentReceiver()
             if (acceptedStart) savePosition()
             releaseController()
         } else {

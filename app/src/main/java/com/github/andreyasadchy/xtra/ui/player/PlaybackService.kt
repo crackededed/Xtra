@@ -152,7 +152,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val sourceFactory = ConfiguredMediaSourceFactory(DefaultMediaSourceFactory(this))
         val bridge = PlayerCastBridge(this, enabled = castEnabled(),
-            sourceFactoryChanged = sourceFactory::configure, createLocal = {
+            sourceFactoryChanged = sourceFactory::configure, receiverOnlyEnded = ::retainedReceiverEnded, createLocal = {
             ExoPlayer.Builder(this).apply {
                 setMediaSourceFactory(sourceFactory)
                 setLoadControl(
@@ -803,6 +803,15 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun retainedReceiverEnded() {
+        sourceRequest?.let { PlaybackSessionOwner.sourceStopped(it, prefs()) }
+        sourceRequest = null
+        liveDvr.sourceClosed()
+        sleepTimer?.cancel()
+        sleepTimer = null
+        sleepTimerEndTime = 0L
+    }
+
     private fun reinitializeDynamicsProcessing(audioSessionId: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             dynamicsProcessing = DynamicsProcessing(0, audioSessionId, null).apply {
@@ -961,7 +970,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         mediaSession?.player?.let {
-            if (keepsCastingAfterExit(prefs().getBoolean(C.PLAYER_CAST_KEEP_ON_EXIT, false), it)) return
+            if (keepsCastingAfterExit(prefs().getBoolean(C.PLAYER_CAST_KEEP_ON_EXIT, false), it)) {
+                castBridge?.handoff?.retainReceiverOnly()
+                return
+            }
         }
         savePosition()
         mediaSession?.player?.clearMediaItems()
