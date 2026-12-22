@@ -36,6 +36,10 @@ class ChatReplayManagerTest {
     private var overlapSeconds = 5
     private var pageSize = 50
     private var failNext = 0
+    /** The number of the request that fails, counting from 1. */
+    private var failRequest = 0
+    /** Comments that were deleted: Twitch still lists them, without a message. */
+    private var deleted = emptySet<Int>()
     private var growing = false
     private var emptyPageAfter: String? = null
     private var stuckCursor = false
@@ -53,6 +57,7 @@ class ChatReplayManagerTest {
                 failNext--
                 throw IOException("offline")
             }
+            if (requests.size == failRequest) throw IOException("offline")
             val rest = when {
                 offset != null -> comments.filter { comment -> comment / perSecond >= offset - overlapSeconds }
                 !cursor.isNullOrEmpty() -> comments.filter { comment -> comment > cursor.toInt() }
@@ -71,7 +76,7 @@ class ChatReplayManagerTest {
                 comments.map {
                     VideoCommentsQuery.Edge(cursor ?: if (more) "$it" else "", VideoCommentsQuery.Node(
                         VideoCommentsQuery.Commenter("Fixture", "123", "fixture"), it / perSecond, "id-$it",
-                        if (hidden) null else VideoCommentsQuery.Message(
+                        if (hidden || it in deleted) null else VideoCommentsQuery.Message(
                             listOf(VideoCommentsQuery.Fragment(null, "$it")), emptyList(), null)))
                 },
                 VideoCommentsQuery.PageInfo(more))))).build()
@@ -218,6 +223,32 @@ class ChatReplayManagerTest {
         replay.start()
         advanceTimeBy(20_500)
         assertEquals(listOf(0) + (2..20), shown)
+        replay.stop()
+    }
+
+    @Test fun `a failed request after a first page without messages does not end the chat`() = runTest {
+        comments = (0..90).toList()
+        pageSize = 1
+        deleted = setOf(0)
+        failRequest = 2
+        stubTwitch()
+        val replay = replay { currentTime }
+        replay.start()
+        advanceTimeBy(20_500)
+        assertEquals((1..20).toList(), shown)
+        replay.stop()
+    }
+
+    @Test fun `a failed request does not skip the first message of a quiet recording`() = runTest {
+        growing = true
+        failRequest = 2
+        stubTwitch()
+        val replay = replay { currentTime }
+        replay.start()
+        advanceTimeBy(2_000)
+        comments = listOf(3)
+        advanceTimeBy(40_000)
+        assertEquals(listOf(3), shown)
         replay.stop()
     }
 
