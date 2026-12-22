@@ -12,6 +12,9 @@ interface StreamWatchStatsDao {
     @Query("SELECT * FROM stream_watch_stats ORDER BY totalSecondsWatched DESC LIMIT :limit")
     fun getTopWatchedStreams(limit: Int): Flow<List<StreamWatchStats>>
 
+    @Query("SELECT * FROM stream_watch_stats")
+    suspend fun getAll(): List<StreamWatchStats>
+
     @Query("SELECT * FROM stream_watch_stats WHERE channelId = :channelId")
     suspend fun getStreamStats(channelId: String): StreamWatchStats?
 

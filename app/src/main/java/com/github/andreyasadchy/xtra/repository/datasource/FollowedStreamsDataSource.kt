@@ -19,6 +19,8 @@ class FollowedStreamsDataSource(
     private val apiPref: List<String>,
     private val networkLibrary: String?,
     private val failOnAllApiErrors: Boolean = false,
+    /** Set to sort by the time watched on this device instead of by viewers. */
+    private val loadWatchedSeconds: (suspend () -> Map<String, Long>)? = null,
 ) : PagingSource<Int, Stream>() {
     private var api: String? = null
     private var offset: String? = null
@@ -74,6 +76,12 @@ class FollowedStreamsDataSource(
                         return it
                     }
                     it as? LoadResult.Page
+                }?.let { first ->
+                    if (loadWatchedSeconds == null) return@let first
+                    when (val all = loadRemainingPages(first) { loadFromApi(api, params) }) {
+                        is LoadResult.Page -> all
+                        else -> return all
+                    }
                 }
             } else null
             if (failOnAllApiErrors && list.isEmpty() && result == null && (remoteAttempted || localAttempted)) {
@@ -86,7 +94,11 @@ class FollowedStreamsDataSource(
                     list.add(stream)
                 }
             }
-            list.sortByDescending { it.viewerCount }
+            if (loadWatchedSeconds != null) {
+                list.sortByWatched(loadWatchedSeconds())
+            } else {
+                list.sortByDescending { it.viewerCount }
+            }
             LoadResult.Page(
                 data = list,
                 prevKey = null,

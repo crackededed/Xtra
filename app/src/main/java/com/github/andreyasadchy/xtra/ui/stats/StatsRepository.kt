@@ -34,6 +34,10 @@ class StatsRepository @Inject constructor(
 
     fun getTopWatchedStreams(limit: Int): Flow<List<StreamWatchStats>> = streamWatchStatsDao.getTopWatchedStreams(limit)
     
+    /** Time watched on this device, by channel ID. */
+    suspend fun getWatchedSeconds(): Map<String, Long> =
+        streamWatchStatsDao.getAll().associate { it.channelId to it.totalSecondsWatched }
+
     suspend fun updateStreamWatchStats(channelId: String, channelName: String, secondsToAdd: Long) {
         val current = streamWatchStatsDao.getStreamStats(channelId)
         val totalSeconds = (current?.totalSecondsWatched ?: 0L) + secondsToAdd

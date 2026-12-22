@@ -137,6 +137,7 @@
     <string name="time_followed">Time followed</string>
     <string name="alphabetically">Alphabetically</string>
     <string name="last_broadcast">Last broadcast</string>
+    <string name="most_watched_by_me" tools:ignore="MissingTranslation">Most watched by me</string>
     <string name="order">Order</string>
     <string name="descending">Descending</string>
     <string name="ascending">Ascending</string>
