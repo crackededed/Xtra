@@ -804,6 +804,12 @@ behavior remain unverified; emulator results are recorded separately in
   PiP/background and chat controls. No focus reaches covered browse content.
 - [ ] Phone/tablet gestures and floating-chat interaction remain regression areas.
 
+### Following channel pins
+
+- [ ] In Following → Channels, pin two channels, including one on a later page. They move to the top in pin order. Keep scrolling to check there are no duplicates and the rest of the list respects the selected sort.
+- [ ] Restart the app and check the pins still open the right channels. Test signed-out and signed-in separately, and check a different account starts with its own pins. An explicitly pinned channel remains a local shortcut until unpinned.
+- [ ] Pull to refresh and change sort with pins present. Unpin a channel and check it returns to the ordinary sorted list when followed. On TV, use D-pad Right to focus the pin, Center to toggle and Left to return to the row. Check the mirrored path in RTL, the accessible labels and large text on a compact phone.
+
 ### Following view cleanup
 
 - [ ] Open available Following tabs, leave and return repeatedly, then rotate or
