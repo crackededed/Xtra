@@ -259,6 +259,7 @@
         android:id="@+id/bottomLeftLayout"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:gravity="bottom"
         android:layout_above="@id/bottomLayout"
         android:layout_alignParentStart="true"
         android:layout_marginStart="10dp"
@@ -284,14 +285,29 @@
             app:tint="@android:color/white"
             tools:visibility="visible" />
 
-        <ImageButton
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/vodGames"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            style="@style/Widget.AppCompat.Button.Borderless"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:background="@android:color/transparent"
-            android:src="@drawable/baseline_format_list_bulleted_black_24"
+            android:drawablePadding="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="144dp"
+            android:minHeight="48dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
+            android:stateListAnimator="@null"
+            android:text="@string/chapters"
+            android:textAllCaps="false"
+            android:textColor="@android:color/white"
             android:visibility="gone"
-            app:tint="@android:color/white"
+            app:backgroundTint="@android:color/transparent"
+            app:drawableStartCompat="@drawable/baseline_format_list_bulleted_black_24"
+            app:drawableTint="@android:color/white"
             tools:visibility="visible" />
 
         <ImageButton
