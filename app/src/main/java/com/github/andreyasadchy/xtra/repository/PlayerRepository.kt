@@ -377,7 +377,7 @@ class PlayerRepository @Inject constructor(
                             appendQueryParameter("sig", accessToken?.signature)
                             appendQueryParameter("token", accessToken?.value)
                         }.build().toString()
-                        VideoQuality(name, quality.codecs, url, quality.bitrate, quality.quality?.toIntOrNull(), quality.frameRate?.toFloat())
+                        VideoQuality(name, quality.codecs, url, quality.bitrate, quality.quality?.toIntOrNull(), quality.frameRate?.toFloat()?.takeIf { it > 0f })
                     } else null
                 }
             }
@@ -405,7 +405,7 @@ class PlayerRepository @Inject constructor(
                             appendQueryParameter("sig", accessToken?.signature)
                             appendQueryParameter("token", accessToken?.value)
                         }.build().toString()
-                        VideoQuality(name, quality.codecs, url, quality.bitrate, quality.quality?.toIntOrNull(), quality.frameRate?.toFloat())
+                        VideoQuality(name, quality.codecs, url, quality.bitrate, quality.quality?.toIntOrNull(), quality.frameRate?.toFloat()?.takeIf { it > 0f })
                     } else null
                 }
             }
