@@ -74,16 +74,18 @@ class ChatReplayManager(
         loadJob = coroutineScope.launch {
             var offset = position?.div(1000)?.toInt()
             var failures = 0
+            var hasPage = false
             while (true) {
+                val requestCursor = if (offset == null) cursor else null
                 val result = try {
-                    withContext(ioDispatcher) { fetch(offset, if (offset == null) cursor else null) }
+                    withContext(ioDispatcher) { fetch(offset, requestCursor) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     delay(RETRY_DELAYS_MS[failures.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
                     failures++
                     // Playback went on without the first page: start where the viewer is now.
-                    if (position != null && lastOffsetSeconds == null) {
+                    if (position != null && !hasPage) {
                         offset = ((getCurrentPosition() ?: 0) + startTime).div(1000).toInt()
                     }
                     continue
@@ -96,9 +98,10 @@ class ChatReplayManager(
                     }
                     Result.Unavailable -> break
                     is Result.Page -> {
+                        hasPage = true
                         add(result.messages)
                         // A cursor that doesn't move on is no better than none.
-                        cursor = result.cursor.takeIf { it != cursor }
+                        cursor = result.cursor.takeIf { it != requestCursor }
                         if (!cursor.isNullOrBlank()) {
                             // Only a delivered message asks for the next page, so go on past an empty one.
                             if (list.isNotEmpty()) break
