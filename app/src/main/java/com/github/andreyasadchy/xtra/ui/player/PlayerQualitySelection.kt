@@ -132,7 +132,8 @@ internal fun selectDownloadQuality(qualities: List<VideoQuality>, requested: Vid
     val formats = videos.map {
         Format.Builder()
             .setHeight(it.resolution ?: it.name?.substringBefore('p')?.toIntOrNull() ?: Format.NO_VALUE)
-            .setFrameRate(it.frameRate ?: it.name?.substringAfter('p', "")?.toFloatOrNull() ?: 30f)
+            // Media3 throws on a frame rate of 0, which Twitch reports for older clips.
+            .setFrameRate((it.frameRate ?: it.name?.substringAfter('p', "")?.toFloatOrNull())?.takeIf { rate -> rate > 0f } ?: 30f)
             .setPeakBitrate(it.bitrate ?: Format.NO_VALUE)
             .setCodecs(it.codecs)
             .setId(it.formatId)

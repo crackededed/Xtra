@@ -1217,6 +1217,9 @@ Launcher entry `ui/main/LaunchActivity.kt`
 - [ ] Clip links: open a `clips.twitch.tv/<slug>` link, a `twitch.tv/<channel>/clip/<slug>`
   link and a `clips.twitch.tv/embed?clip=<slug>` link from another app. Each plays the clip
   with its channel name, chat replay and Watch full video (when the VoD still exists).
+- [ ] Older clips: with the default quality at 720p60, open a popular clip from an earlier
+  year (channel > Clips > All time). It plays at 720p, and the quality menu lists its
+  qualities without a frame rate.
 - [ ] Recording replay, local replay, VoDs, clips and downloads do not show Create clip;
   hiding it in Player menu settings works. Check OkHttp, Cronet and HttpEngine network
   libraries, and that a stalled connection gives up instead of waiting indefinitely.

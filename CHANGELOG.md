@@ -4,6 +4,9 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+### Fixed
+- Older clips no longer crash the app when the saved or default quality isn't one of the clip's own qualities.
+
 ## [1.8.2] - 2026-12-20
 
 ### Added

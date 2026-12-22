@@ -160,4 +160,12 @@ class PlayerQualitySelectionTest {
         assertEquals(1, selectQualityFormatIndex(VideoQuality("1080p60", "hev1.1.6.L120.90", bitrate = 5000000), formats))
         assertEquals(0, selectQualityFormatIndex(VideoQuality("1080p60", "avc1.640028"), formats))
     }
+
+    @Test fun `old clips that report zero frame rate still resolve a default quality`() {
+        // Twitch sends frameRate 0 for many older clips, so their names carry no frame rate.
+        val clip = listOf(1080, 720, 480, 360).map { VideoQuality("${it}p", resolution = it, frameRate = 0f) }
+        assertEquals("720p", selectDownloadQuality(clip, VideoQuality("720p60"))?.name)
+        assertEquals("1080p", selectDownloadQuality(clip, VideoQuality("1080p60"))?.name)
+        assertEquals("480p", selectDownloadQuality(clip, VideoQuality("480p30"))?.name)
+    }
 }
