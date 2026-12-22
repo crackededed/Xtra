@@ -1233,6 +1233,19 @@ Launcher entry `ui/main/LaunchActivity.kt`
   PiP/background during a drag. No old preview or image request survives.
 - [ ] Live/VoD playback, speed/quality, gestures and floating chat remain usable.
 
+### Muted VoD parts
+
+- [ ] A VoD with muted parts shows them in red on the seek bar in portrait,
+  landscape and on a tablet, and the sound drops out where the red starts and
+  returns where it ends.
+- [ ] The scrubber stays visible while playing and dragging across a red part, and
+  seek previews still line up with the thumb.
+- [ ] VoDs without muted parts, live streams, clips and downloads show no red.
+  Spoiler-free VoDs still hide the whole bar.
+- [ ] Switch from a VoD with muted parts to one without, minimize/restore,
+  close/reopen and rotate: marks belong to the current video.
+- [ ] Android TV: the bar can still be focused and moved with the D-pad.
+
 ### Floating chat redesign
 
 Landscape phone and tablet, live stream and VoD, dark and light app theme, on

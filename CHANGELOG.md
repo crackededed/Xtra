@@ -4,6 +4,9 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+### Added
+- The VoD seek bar marks the parts Twitch muted in red.
+
 ## [1.8.2] - 2026-12-20
 
 ### Added

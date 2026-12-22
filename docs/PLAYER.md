@@ -846,6 +846,20 @@ checks real Android controls, source-cell rendering, placement, cancellation and
 late callbacks. Native renders are under `app/build/ui-previews/seek-preview-*`.
 They do not establish actual Twitch availability, touch timing or playback.
 
+## Muted VoD parts
+
+`VodTimeBar` is Media3's `DefaultTimeBar` plus red marks for the parts Twitch
+muted. `PlayerViewModel.loadMutedSegments` reads them once per video through
+`VideoMutedSegments.graphql`; a failed or empty answer leaves the plain bar and
+never affects playback. The marks follow the bar's duration, so they stay aligned
+while a recording grows, and the scrubber stays on top. The mark position assumes
+the default bar and scrubber sizes used in `player_layout.xml`; update
+`VodTimeBar` if the layout overrides them. Spoiler-free VoDs hide the whole bar,
+marks included. Clips, live and downloads request nothing.
+
+`VodTimeBarTest` renders the real view and checks positions, height, scrubber and
+short parts.
+
 ## Required Checks For Player Work
 
 Run:
