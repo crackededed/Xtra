@@ -4,6 +4,9 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+### Added
+- The VoD seek bar marks the parts Twitch muted in red.
+
 ### Fixed
 - VoD chat continues after a failed request instead of stopping until you seek, and chat keeps following when you rewind a live stream through its recording.
 

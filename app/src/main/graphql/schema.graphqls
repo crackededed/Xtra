@@ -473,6 +473,7 @@ type Video {
     id: ID
     lengthSeconds: Int
     moments(first: Int, after: Cursor, sort: SortOrder, types: [VideoMomentType], momentRequestType: VideoMomentRequestType): VideoMomentConnection
+    muteInfo: VideoMuteInfo
     owner: User
     previewThumbnailURL: String
     title: String
@@ -526,6 +527,19 @@ type VideoMoment {
 type VideoMomentConnection {
     edges: [VideoMomentEdge!]
     pageInfo: PageInfo
+}
+
+type VideoMuteInfo {
+    mutedSegmentConnection: VideoMutedSegmentConnection
+}
+
+type VideoMutedSegment {
+    duration: Int
+    offset: Int
+}
+
+type VideoMutedSegmentConnection {
+    nodes: [VideoMutedSegment]
 }
 
 type VideoMomentEdge {

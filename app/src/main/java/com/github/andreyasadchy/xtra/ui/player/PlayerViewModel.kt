@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import com.github.andreyasadchy.xtra.model.MutedSegment
 import com.github.andreyasadchy.xtra.model.NotificationUser
 import com.github.andreyasadchy.xtra.model.ShownNotification
 import com.github.andreyasadchy.xtra.model.VideoPosition
@@ -124,6 +125,8 @@ class PlayerViewModel @Inject constructor(
     val gamesList = MutableStateFlow<List<Game>?>(null)
     val videoStoryboard = MutableStateFlow<VideoStoryboard?>(null)
     private var videoStoryboardJob: Job? = null
+    val mutedSegments = MutableStateFlow<List<MutedSegment>?>(null)
+    private var mutedSegmentsJob: Job? = null
     var shouldRetry = true
     /** True only while the initial recording handoff is starting; not restored after process death. */
     internal var liveRewindPending = false
@@ -662,6 +665,22 @@ class PlayerViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 // Storyboards are optional and unavailable for some processing/private VoDs.
+            }
+        }
+    }
+
+    fun loadMutedSegments(videoId: String, networkLibrary: String?, gqlHeaders: Map<String, String>) {
+        if (mutedSegments.value != null || mutedSegmentsJob?.isActive == true) return
+        mutedSegmentsJob = viewModelScope.launch {
+            try {
+                val video = graphQLRepository.loadQueryVideoMutedSegments(networkLibrary, gqlHeaders, videoId).data?.video ?: return@launch
+                mutedSegments.value = MutedSegment.fromSeconds(
+                    video.muteInfo?.mutedSegmentConnection?.nodes.orEmpty().map { it?.offset to it?.duration }
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The marks are optional; playback and seeking work without them.
             }
         }
     }
