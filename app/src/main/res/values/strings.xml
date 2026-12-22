@@ -537,6 +537,7 @@
     <string name="playback_speeds">Playback speeds</string>
     <string name="use_custom_proxy">Use custom proxy</string>
     <string name="use_custom_proxy_desc">Requires a URL that returns a playlist</string>
+    <string name="stream_proxy_disclosure" tools:ignore="MissingTranslation">When you use a playlist proxy (TTV.lol by default), the provider receives your IP address and, when the URL includes $channel, the channel login.</string>
     <string name="stream_headers">Stream request headers</string>
     <string name="stream_headers_desc">Uses JSON format</string>
     <string name="follow">Follow</string>

@@ -340,6 +340,43 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     open fun startStream(url: String?) {}
+
+    private var adProxyCheck: Job? = null
+    protected var adProxyFailed = false
+        private set
+
+    protected fun watchDirectPlaylist(
+        playlistUrl: () -> String,
+        ownsSource: () -> Boolean,
+        stopProxy: () -> Unit,
+    ) {
+        adProxyCheck?.cancel()
+        val networkLibrary = requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp")
+        adProxyCheck = viewLifecycleOwner.lifecycleScope.launch {
+            for (attempt in 0 until 10) {
+                delay(10_000)
+                if (!ownsSource() || !viewModel.usingProxy) return@launch
+                if (!viewModel.checkPlaylist(networkLibrary, playlistUrl())) break
+            }
+            ensureActive()
+            if (ownsSource() && viewModel.usingProxy) {
+                viewModel.usingProxy = false
+                stopProxy()
+            }
+        }
+    }
+
+    protected fun stopAdProxyCheck(failed: Boolean) {
+        adProxyCheck?.cancel()
+        adProxyCheck = null
+        viewModel.usingProxy = false
+        adProxyFailed = failed
+    }
+
+    protected fun resetAdProxyState() {
+        stopAdProxyCheck(failed = false)
+        viewModel.playingAds = false
+    }
     open fun startVideo(url: String?, playbackPosition: Long?, multivariantPlaylist: Boolean) {}
     open fun startClip(url: String?) {}
     open fun startOfflineVideo(url: String?, position: Long) {}

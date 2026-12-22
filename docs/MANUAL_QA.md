@@ -577,6 +577,19 @@ the physical-device checklist below completed.
 - [ ] Open/close the player repeatedly and check retained fragments with a heap
   dump; static observer tests do not measure retained heap on actual hardware.
 
+### Stream proxy disclosure
+
+- [ ] In both builds, open Settings → Proxy with a fresh profile. Use custom proxy starts off, and the summary names the TTV.lol preset, the IP address and the channel login before enabling it.
+- [ ] With Material 3 on and off, open the URL editor and check the playlist requirement appears above the editable value. Change the URL and confirm it is preserved. A blank URL plays directly from Twitch.
+- [ ] On a phone and TV, check the full summary is readable at enlarged font sizes while the switch is off.
+
+### HTTP media-playlist proxy during ads
+
+- [ ] With an explicitly configured controlled HTTP proxy, disable the separate custom playlist URL switch. Check direct media-playlist requests before an ad, proxy requests across several refreshes during a detected ad and direct requests when it ends. Try Auto and a selected quality, change quality during the break and check a second ad after switching channels.
+- [ ] Repeat with an unavailable proxy, across stream switches and when entering PiP/background during an ad. Wait for any old probe to end and confirm it does not change the new stream's routing. Check direct playback without a configured connection proxy.
+- [ ] Use a proxy that returns an HTTP error and check playback retries directly once. Pause before recovery and check playback stays paused. Use a passthrough proxy with Hide during ads enabled and check the app suppresses the ad and restores audio/video when the break ends.
+- [ ] Check both builds and the default and legacy ExoPlayer backends, plus live/VoD, switching, minimize/restore, close/reopen, controls, gestures and floating chat.
+
 ### TV device-code sign-in (required)
 
 - [ ] Use a disposable account: entering the existing login activity revokes its

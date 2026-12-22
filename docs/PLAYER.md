@@ -33,8 +33,15 @@ against stale or paused players. Exhaustion is a separate state, not a blanket
 handled-error flag; later 404/auth failures stay visible. Feedback promises a
 retry only while one is actually scheduled. Debug-only recovery traces contain
 timing/state/error/offset values and exclude URLs, headers and account metadata.
-Exhaustion asks the viewer to retry or reopen. The optional legacy backend and
-ordinary foreground VoD recovery are unchanged.
+Exhaustion asks the viewer to retry or reopen.
+
+An explicitly configured HTTP media-playlist proxy routes requests to matching
+Twitch media hosts during a detected live ad break. The player checks the active
+playlist directly until the break clears or the polling window ends. If a
+playback error interrupts proxying, the player switches back to direct routing
+for the current source before recovery. If Hide during ads is enabled and an
+ad remains visible to the player, it hides and mutes playback until an ad-free
+playlist arrives.
 
 Background VoD/clip playback (the app is stopped and the service keeps playing)
 re-prepares only after the same transient errors, at most five times at
