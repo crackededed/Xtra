@@ -56,6 +56,7 @@ import com.github.andreyasadchy.xtra.graphql.UsersStreamQuery
 import com.github.andreyasadchy.xtra.graphql.UsersTypeQuery
 import com.github.andreyasadchy.xtra.graphql.VideoCommentsQuery
 import com.github.andreyasadchy.xtra.graphql.VideoMomentsQuery
+import com.github.andreyasadchy.xtra.graphql.VideoMutedSegmentsQuery
 import com.github.andreyasadchy.xtra.graphql.VideoPlaybackAccessTokenQuery
 import com.github.andreyasadchy.xtra.graphql.VideoQuery
 import com.github.andreyasadchy.xtra.graphql.type.BadgeImageSize
@@ -630,6 +631,10 @@ class GraphQLRepository @Inject constructor(
             after = Optional.Present(null),
         )
         sendQuery(networkLibrary, headers, query)
+    }
+
+    suspend fun loadQueryVideoMutedSegments(networkLibrary: String?, headers: Map<String, String>, videoId: String?): ApolloResponse<VideoMutedSegmentsQuery.Data> = withContext(Dispatchers.IO) {
+        sendQuery(networkLibrary, headers, VideoMutedSegmentsQuery(id = Optional.Present(videoId)))
     }
 
     suspend fun loadQueryVideoPlaybackAccessToken(networkLibrary: String?, headers: Map<String, String>, videoId: String, platform: String, playerType: String): ApolloResponse<VideoPlaybackAccessTokenQuery.Data> = withContext(Dispatchers.IO) {

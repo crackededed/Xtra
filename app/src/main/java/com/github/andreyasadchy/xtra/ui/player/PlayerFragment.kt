@@ -346,6 +346,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     override fun getPlayerVideoType() = videoType
     override fun getCurrentPosition(): Long? = null
     override fun getDuration(): Long = 0L
+
+    /** Playing the recording of a broadcast that is still going, so more of it and its chat will follow. */
+    open fun isRecordingGrowing(): Boolean = liveRewindOrigin() != null && !isLocalReplay()
     override fun getCurrentSpeed(): Float? = null
     open fun getCurrentVolume(): Float? = null
     open fun playPause() {}
@@ -378,6 +381,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     private var liveRewindStartup: Job? = null
     private var liveRewindDialog: androidx.appcompat.app.AlertDialog? = null
     private var clipDialog: androidx.appcompat.app.AlertDialog? = null
+    private var titleDialog: androidx.appcompat.app.AlertDialog? = null
 
     @Inject
     lateinit var authRepository: AuthRepository
@@ -1787,6 +1791,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         minimize()
                     }
                 }
+                title.keepPlayerTitleReadable()
                 val titleText = requireArguments().getString(KEY_TITLE)
                 if (!titleText.isNullOrBlank() && requireContext().prefs().getBoolean(C.PLAYER_TITLE, true)) {
                     title.visibility = View.VISIBLE
@@ -1795,6 +1800,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         liveRewindOrigin() != null -> getString(R.string.live_rewind_recording_title, titleText)
                         else -> titleText
                     }
+                    val fullTitle = title.text.toString()
+                    title.setOnClickListener { showFullTitle(fullTitle) }
                 }
                 protectPlayerTitle(requireArguments().getString(KEY_GAME_ID), requireArguments().getString(KEY_GAME_NAME))
                 val gameName = requireArguments().getString(KEY_GAME_NAME)
@@ -2036,6 +2043,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                     onVodResumeReadSucceeded(state.videoId, state.accountId, state.remoteSeconds)
                                 }
                             }
+                        }
+                    }
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            viewModel.mutedSegments.collectLatest { progressBar.setMutedSegments(it.orEmpty()) }
                         }
                     }
                     if (requireContext().prefs().getBoolean(C.PLAYER_MENU_BOOKMARK, true)) {
@@ -3482,6 +3494,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    /** The controls have room for one line, and Android cuts a toast to two lines. */
+    private fun showFullTitle(title: String) {
+        titleDialog?.dismiss()
+        titleDialog = requireContext().getAlertDialogBuilder()
+            .setMessage(title)
+            .setPositiveButton(R.string.close, null)
+            .create().also { dialog ->
+                dialog.setOnDismissListener { if (titleDialog === dialog) titleDialog = null }
+                dialog.show()
+            }
+    }
+
     /**
      * Replace a Spoiler Shield protected title with a tap-to-reveal label. It runs after the
      * title is bound, so callers keep deciding what the title says and whether it shows.
@@ -3494,11 +3518,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         boundGameName = gameName
         if (!view.isVisible || visibleTitle.isNullOrBlank() || viewModel.spoilerRevealedTitle == visibleTitle) return
         if (!SpoilerShield.hidesTitle(requireContext().prefs(), playerSpoilerSubject(gameId, gameName))) return
+        // The title may be open in full from before it was protected.
+        titleDialog?.dismiss()
         view.text = getString(R.string.spoiler_shield_title_hidden)
         view.setOnClickListener {
             viewModel.spoilerRevealedTitle = visibleTitle
             view.text = visibleTitle
-            view.setOnClickListener { Toast.makeText(requireContext(), visibleTitle, Toast.LENGTH_SHORT).show() }
+            view.setOnClickListener { showFullTitle(visibleTitle) }
         }
     }
 
@@ -3509,7 +3535,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         val view = binding.playerControls.title
         viewModel.spoilerRevealedTitle = null
         view.text = title
-        view.setOnClickListener { Toast.makeText(requireContext(), title, Toast.LENGTH_SHORT).show() }
+        view.setOnClickListener { showFullTitle(title) }
         protectPlayerTitle(boundGameId, boundGameName)
     }
 
@@ -3543,7 +3569,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 text = title.trim()
                 visibility = View.VISIBLE
                 setOnClickListener {
-                    Toast.makeText(requireContext(), title.trim(), Toast.LENGTH_SHORT).show()
+                    showFullTitle(title.trim())
                 }
             } else {
                 text = null
@@ -4116,6 +4142,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             )
             if (videoType == VIDEO) {
                 val videoId = requireArguments().getString(KEY_VIDEO_ID)
+                if (!videoId.isNullOrBlank()) {
+                    viewModel.loadMutedSegments(
+                        videoId,
+                        requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                        TwitchApiHelper.getGQLHeaders(requireContext()),
+                    )
+                }
                 if (!videoId.isNullOrBlank() && (requireContext().prefs().getBoolean(C.PLAYER_GAMESBUTTON, true) || requireContext().prefs().getBoolean(C.PLAYER_MENU_GAMES, false))) {
                     viewModel.loadGamesList(
                         videoId,
@@ -4374,6 +4407,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 liveRewindDiscovery?.cancel()
                 liveRewindDialog?.dismiss()
                 clipDialog?.dismiss()
+                titleDialog?.dismiss()
                 restoreBrightness()
                 hidePlayerPopup(restoreFocus = false, animate = false)
         dismissVodResumeTouchBanner(markHandled = false)
@@ -4460,6 +4494,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         liveRewindStartup = null
         liveRewindDialog?.dismiss()
         clipDialog?.dismiss()
+        titleDialog?.dismiss()
         restoreBrightness()
         super.onStop()
         binding.playerControls.root.removeCallbacks(controllerHideAction)
@@ -4739,6 +4774,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         liveRewindDiscovery?.cancel()
         liveRewindDialog?.dismiss()
         clipDialog?.dismiss()
+        titleDialog?.dismiss()
         with(binding) {
             isMaximized = false
             // Restore original brightness when minimizing
@@ -5036,6 +5072,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                 TwitchApiHelper.getGQLHeaders(requireContext(), true),
                                 TwitchApiHelper.getHelixHeaders(requireContext()),
                             )
+                            if (!videoId.isNullOrBlank()) {
+                                viewModel.loadMutedSegments(
+                                    videoId,
+                                    requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                                    TwitchApiHelper.getGQLHeaders(requireContext()),
+                                )
+                            }
                             if (!videoId.isNullOrBlank() && (requireContext().prefs().getBoolean(C.PLAYER_GAMESBUTTON, true) || requireContext().prefs().getBoolean(C.PLAYER_MENU_GAMES, false))) {
                                 viewModel.loadGamesList(
                                     videoId,
@@ -5184,6 +5227,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         liveRewindStartup?.cancel()
         liveRewindDialog?.dismiss()
         clipDialog?.dismiss()
+        titleDialog?.dismiss()
         doubleTapChatSnapshot = null
         // A new view starts with sidebar chat; the chat fragment's view is already gone.
         // Clear the mode first, so hiding the card does not leave the surviving chat paused.

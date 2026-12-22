@@ -4,8 +4,13 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+### Added
+- The VoD seek bar marks the parts Twitch muted in red.
+
 ### Fixed
 - Older clips no longer crash the app when the saved or default quality isn't one of the clip's own qualities.
+- Tapping the title in the player opens the whole title instead of a message that Android cut to two lines. It now also works on VoDs and clips, and long titles no longer shrink to tiny text.
+- VoD chat continues after a failed request instead of stopping until you seek, and chat keeps following when you rewind a live stream through its recording.
 
 ## [1.8.2] - 2026-12-20
 

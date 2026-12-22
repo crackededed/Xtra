@@ -1,0 +1,12 @@
+query VideoMutedSegments($id: ID) {
+    video(id: $id) {
+        muteInfo {
+            mutedSegmentConnection {
+                nodes {
+                    duration
+                    offset
+                }
+            }
+        }
+    }
+}
