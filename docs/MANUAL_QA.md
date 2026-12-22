@@ -860,6 +860,12 @@ and the local rewind buffer on at 1 GB.
 - [ ] Two-pane window: the Spoilers row is marked while its screen is open, including
   when opened from search.
 
+### Local chat filters
+
+- [ ] In Settings → Chat → Messages, enter a username and a word or phrase. Open a live channel and a VoD with replay chat. Matching usernames and words are hidden in incoming and loaded messages, including quoted reply headers. Polls, predictions and server notices remain available.
+- [ ] Check exact usernames, whole words, case differences and commas. Clear both filters and reopen chat to restore normal display. Settings and matching behavior remain local to the app.
+- [ ] A deleted message matching a filter shows a generic deletion notice. A subscription notice whose attached chat message matches keeps the announcement and hides the attached body. Check phrase matching on API 23 and locale-aware display in RTL.
+
 ### Swipe to show or hide chat
 
 - [ ] Gesture navigation, landscape live stream, controls hidden: swipe right to

@@ -238,6 +238,8 @@ object C {
     const val CHAT_TIMESTAMPS = "chat_timestamps"
     const val CHAT_TIMESTAMP_FORMAT = "chat_timestamp_format"
     const val CHAT_RECENT = "chat_recent"
+    const val CHAT_FILTER_USERS = "chat_filter_users"
+    const val CHAT_FILTER_PHRASES = "chat_filter_phrases"
     const val CHAT_RECENT_LIMIT = "chat_recent_limit"
     const val CHAT_USE_GQL_RECENT_MESSAGES = "chat_use_gql_recent_messages"
     const val CHAT_TRANSLATE = "chat_translate"
