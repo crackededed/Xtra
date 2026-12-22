@@ -120,8 +120,10 @@ and uses the normal default factory. This also covers local playback with Cast o
 
 ## Mini-player geometry
 
-When a settled mini-player occupies a bottom corner, MainActivity reserves
-the overlap in the navigation host so the last list item remains reachable.
+When a settled mini-player occupies a bottom corner, MainActivity adds the
+overlap to the end of the visible list (`MiniPlayerListSpace`), so the last item
+remains reachable while rows still scroll past beside the player. A page without
+such a list, like a channel's chat, ends above the mini-player instead.
 The reserve stays steady during a drag or snap and clears when the overlay
 moves away from the bottom, closes, or returns to full size. With free
 positioning disabled, a deliberate downward fling dismisses the mini-player.

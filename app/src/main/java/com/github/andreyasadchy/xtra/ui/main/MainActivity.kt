@@ -144,6 +144,7 @@ class MainActivity : AppCompatActivity() {
         private set
     private val navigationBounds = Rect()
     private val miniPlayerBounds = Rect()
+    private val miniPlayerListSpace by lazy { MiniPlayerListSpace(binding.navHostFragment) }
     private val miniPlayerClearanceListener = ViewTreeObserver.OnPreDrawListener {
         val player = playerFragment
         if (player?.hasMiniPlayerPositionTransition() == true) return@OnPreDrawListener true
@@ -157,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             }
             miniPlayerBottomClearance(navigationBounds, miniPlayerBounds, (30 * resources.displayMetrics.density).toInt())
         } else 0
-        if (host.paddingBottom != clearance) host.updatePadding(bottom = clearance)
+        miniPlayerListSpace.update(clearance)
         true
     }
     private var lastPlaybackNetworkProfile: PlayerQualityNetworkProfile? = null
