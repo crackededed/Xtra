@@ -782,7 +782,8 @@ received messages only go to the log. `LiveChatReplay` asks four times a second 
 moment on screen was broadcast and shows the messages up to it. That one question covers
 pause, speed and seeking. `DvrTimeline` answers it from each segment's own
 PROGRAM-DATE-TIME, because gaps make a single offset wrong. Recent chat loaded on a new
-connection fills the short gap of the handoff. The viewer's own new messages show at once.
+connection fills the short gap of the handoff, and after a lost connection or time in the
+background up to 800 missed messages are added to the log (with Recent chat on). The viewer's own new messages show at once.
 Messages a moderator deletes, and those of timed-out or banned viewers, leave the log even
 when their notices are hidden. If the video has no broadcast times, chat stays live and a
 toast says so.
@@ -797,8 +798,8 @@ in practice, so capture evicts and stops below 1 GB free. If the cache is cleare
 the buffer starts over; a replay in progress fails its next read and returns to live.
 
 Known limits: ads are saved as they played; pausing or chat-only leaves a
-gap; chat has a gap for the time the app was in the background, beyond the recent chat
-Twitch returns, unless Keep chat open is on; the rewind distance is measured from the newest saved segment, a few seconds
+gap; chat missed while disconnected or in the background has a gap beyond the recent chat
+the service returns, or a full gap with Recent chat off, unless Keep chat open is on; the rewind distance is measured from the newest saved segment, a few seconds
 ahead of the viewer's position; a process death ends the replay and returns to live; a
 replay that falls back to live while offline starts a new buffer if the player stays blank
 past the 30-second grace period, since nothing starts until the network returns; changing
