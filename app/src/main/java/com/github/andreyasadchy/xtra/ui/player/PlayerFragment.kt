@@ -1410,6 +1410,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         controllerTapDetector?.onTouchEvent(event)
                     }
                 } else {
+                    miniPlayerPositionMoving = true
+                    miniDragStartScreenY = event.rawY
+                    singlePointerMiniDrag = event.actionMasked == MotionEvent.ACTION_DOWN
                     velocityTracker?.clear()
                     if (velocityTracker == null) {
                         velocityTracker = VelocityTracker.obtain()
@@ -1420,7 +1423,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             event.eventTime,
                             event.action,
                             slidingLayout.translationX,
-                            slidingLayout.translationY,
+                            event.rawY,
                             event.metaState
                         )
                     )
@@ -1479,9 +1482,21 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 } else {
                     velocityTracker?.computeCurrentVelocity(1000)
                     val xVelocity = velocityTracker?.xVelocity ?: 0f
+                    val yVelocity = velocityTracker?.yVelocity ?: 0f
                     velocityTracker?.recycle()
                     velocityTracker = null
                     when {
+                        event.actionMasked == MotionEvent.ACTION_UP && singlePointerMiniDrag && !moveFreely &&
+                            miniPlayerSwipeDown(
+                                event.rawY - miniDragStartScreenY, xVelocity, yVelocity, resources.displayMetrics.density,
+                            ) -> {
+                            isAnimating = true
+                            slidingLayout.animate()
+                                .translationY(slidingLayout.translationY + playerLayout.height * slidingLayout.scaleY)
+                                .setDuration(250L)
+                                .start()
+                            (activity as? MainActivity)?.closePlayer(this@PlayerFragment)
+                        }
                         xVelocity > 1500 -> {
                             isAnimating = true
                             slidingLayout.animate().apply {
@@ -1501,7 +1516,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             (activity as? MainActivity)?.closePlayer(this@PlayerFragment)
                         }
                         else -> {
-                            if (isTap && (event.eventTime - tapEventTime) < longPressTimeout) {
+                            if (event.actionMasked == MotionEvent.ACTION_UP && singlePointerMiniDrag && isTap &&
+                                (event.rawY - miniDragStartScreenY) in touchSlopRange &&
+                                (event.eventTime - tapEventTime) < longPressTimeout
+                            ) {
                                 maximize()
                             } else {
                                 settleMinimizedPlayerPosition(moveFreely)
@@ -1531,6 +1549,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             downAction(event)
                         }
                         MotionEvent.ACTION_POINTER_DOWN -> {
+                            singlePointerMiniDrag = false
                             if (!isPortrait && isMaximized && gesturesEnabled && gestureArbiter.onPointerAdded(event.pointerCount)) {
                                 pinchPointerId1 = event.getPointerId(0)
                                 pinchPointerId2 = event.getPointerId(1)
@@ -1620,11 +1639,16 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                                 event.eventTime,
                                                 event.action,
                                                 slidingLayout.translationX,
-                                                slidingLayout.translationY,
+                                                event.rawY,
                                                 event.metaState
                                             )
                                         )
-                                        if (isTap && ((startTranslationX - slidingLayout.translationX) !in touchSlopRange || (startTranslationY - slidingLayout.translationY) !in touchSlopRange)) {
+                                        val movedVertically = singlePointerMiniDrag &&
+                                            (event.rawY - miniDragStartScreenY) !in touchSlopRange
+                                        if (movedVertically ||
+                                            (startTranslationX - slidingLayout.translationX) !in touchSlopRange ||
+                                            (startTranslationY - slidingLayout.translationY) !in touchSlopRange
+                                        ) {
                                             isTap = false
                                         }
                                     }
@@ -3931,8 +3955,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         newX?.let { translationX(it) }
                         newY?.let { translationY(it) }
                         setDuration(250L)
+                        withEndAction { miniPlayerPositionMoving = false }
                         start()
                     }
+                } else {
+                    miniPlayerPositionMoving = false
                 }
             } else {
                 val windowInsets = ViewCompat.getRootWindowInsets(requireView())
@@ -3947,6 +3974,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     translationX(0f - scaledXDiff - (playerLayout.left * slidingLayout.scaleX) + newX)
                     translationY(0f - scaledYDiff - (playerLayout.top * slidingLayout.scaleY) + newY)
                     setDuration(250L)
+                    withEndAction { miniPlayerPositionMoving = false }
                     start()
                 }
             }
@@ -3962,6 +3990,20 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     fun getIsPortrait() = isPortrait
+
+    private var miniPlayerPositionMoving = false
+    private var miniDragStartScreenY = 0f
+    private var singlePointerMiniDrag = false
+
+    internal fun hasMiniPlayerPositionTransition(): Boolean =
+        _binding != null && !isMaximized && miniPlayerPositionMoving
+
+    internal fun getSettledMiniPlayerBounds(out: Rect): Boolean {
+        val player = _binding ?: return false
+        return !isMaximized && !isAnimating && !miniPlayerPositionMoving &&
+            kotlin.math.abs(player.slidingLayout.scaleY - getScaleValues().second) < 0.01f &&
+            player.playerLayout.getGlobalVisibleRect(out)
+    }
 
     fun reloadEmotes() = chatFragment?.reloadEmotes()
 
@@ -4777,6 +4819,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         titleDialog?.dismiss()
         with(binding) {
             isMaximized = false
+            miniPlayerPositionMoving = false
             // Restore original brightness when minimizing
             restoreBrightness()
             hidePlayerPopup(restoreFocus = false, animate = false)
@@ -4851,6 +4894,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     fun maximize() {
         with(binding) {
             isMaximized = true
+            miniPlayerPositionMoving = false
             if (viewModel.liveRewindFailed && handleLiveRewindFailure()) return
             showDroppedLiveRewindNotice()
             showClipResult()

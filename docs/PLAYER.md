@@ -113,6 +113,12 @@ and uses the normal default factory. This also covers local playback with Cast o
 
 ## Mini-player geometry
 
+When a settled mini-player occupies a bottom corner, MainActivity reserves
+the overlap in the navigation host so the last list item remains reachable.
+The reserve stays steady during a drag or snap and clears when the overlay
+moves away from the bottom, closes, or returns to full size. With free
+positioning disabled, a deliberate downward fling dismisses the mini-player.
+
 The mini-player uses a 16:9 viewport in portrait and landscape, independently of
 the window's aspect ratio. Its base rectangle fits inside the sliding container
 before uniform scaling, so an extra-wide phone cannot clip the video before the
