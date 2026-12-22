@@ -2,6 +2,7 @@ package com.github.andreyasadchy.xtra.ui.chat
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Base64
 import android.util.JsonReader
@@ -146,6 +147,22 @@ class ChatViewModel @Inject constructor(
     val thirdPartyEmotesUpdated = MutableSharedFlow<Unit>()
 
     private val messageStore = ChatMessageStore()
+    private val chatPreferences = applicationContext.prefs()
+    @Volatile private var messageFilter = readMessageFilter()
+    private val messageFilterListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == C.CHAT_FILTER_USERS || key == C.CHAT_FILTER_PHRASES) {
+            messageFilter = readMessageFilter()
+        }
+    }
+
+    init {
+        chatPreferences.registerOnSharedPreferenceChangeListener(messageFilterListener)
+    }
+
+    private fun readMessageFilter() = ChatDisplayFilter(
+        chatPreferences.getString(C.CHAT_FILTER_USERS, null),
+        chatPreferences.getString(C.CHAT_FILTER_PHRASES, null),
+    )
     private var lastMessageDrain = 0L
     val chatMessages: List<ChatMessage> = messageStore.messages
     fun isAlternateRow(position: Int) = messageStore.isAlternateRow(position)
@@ -214,6 +231,7 @@ class ChatViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        chatPreferences.unregisterOnSharedPreferenceChangeListener(messageFilterListener)
         stopLiveChat()
         stopReplayChat()
         super.onCleared()
@@ -622,7 +640,8 @@ class ChatViewModel @Inject constructor(
                         else -> null
                     }?.let { list.addWithReplyHeader(it) }
                 }
-                if (isActive && list.isNotEmpty() && messageStore.prepend(list)) {
+                val visible = list.mapNotNull(messageFilter::visibleLine)
+                if (isActive && visible.isNotEmpty() && messageStore.prepend(visible)) {
                     scheduleMessageDrain()
                 }
             } catch (e: CancellationException) {
@@ -679,6 +698,13 @@ class ChatViewModel @Inject constructor(
 
     private fun getClearMessage(chatMessage: ChatMessage, deletedMessage: ChatMessage?, nameDisplay: String?): ChatMessage {
         val login = deletedMessage?.userLogin ?: chatMessage.userLogin
+        val body = deletedMessage?.message ?: chatMessage.message
+        if (messageFilter.hidesContent(login, body)) {
+            return ChatMessage(
+                systemMsg = ContextCompat.getString(applicationContext, R.string.chat_clearmsg_hidden),
+                timestamp = chatMessage.timestamp,
+            )
+        }
         val userName = if (deletedMessage?.userName != null && login != null && !login.equals(deletedMessage.userName, true)) {
             when (nameDisplay) {
                 "0" -> "${deletedMessage.userName}(${login})"
@@ -688,7 +714,7 @@ class ChatViewModel @Inject constructor(
         } else {
             deletedMessage?.userName ?: login
         }
-        val message = ContextCompat.getString(applicationContext, R.string.chat_clearmsg).format(userName, deletedMessage?.message ?: chatMessage.message)
+        val message = ContextCompat.getString(applicationContext, R.string.chat_clearmsg).format(userName, body)
         val messageIndex = message.indexOf(": ") + 2
         return ChatMessage(
             userId = deletedMessage?.userId,
@@ -708,7 +734,8 @@ class ChatViewModel @Inject constructor(
     }
 
     fun onMessage(message: ChatMessage) {
-        if (messageStore.append(message)) {
+        val visible = messageFilter.visibleLine(message) ?: return
+        if (messageStore.append(visible)) {
             scheduleMessageDrain()
         }
     }
