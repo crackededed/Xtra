@@ -540,6 +540,8 @@
     <string name="stream_headers">Stream request headers</string>
     <string name="stream_headers_desc">Uses JSON format</string>
     <string name="follow">Follow</string>
+    <string name="following_pin_channel" tools:ignore="MissingTranslation">Pin %1$s in Following</string>
+    <string name="following_unpin_channel" tools:ignore="MissingTranslation">Unpin %1$s from Following</string>
     <string name="unfollow">Unfollow</string>
     <string name="search_user">Get user by ID/login</string>
     <string name="dynamic_dark">Dynamic dark</string>

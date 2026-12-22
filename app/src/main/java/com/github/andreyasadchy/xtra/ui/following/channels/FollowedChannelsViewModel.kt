@@ -7,6 +7,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
 import com.github.andreyasadchy.xtra.model.ui.SortChannel
+import com.github.andreyasadchy.xtra.model.ui.User
 import com.github.andreyasadchy.xtra.repository.BookmarksRepository
 import com.github.andreyasadchy.xtra.repository.GraphQLRepository
 import com.github.andreyasadchy.xtra.repository.HelixRepository
@@ -22,6 +23,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import javax.inject.Inject
 
@@ -38,6 +40,9 @@ class FollowedChannelsViewModel @Inject constructor(
 
     val filter = MutableStateFlow<Filter?>(null)
     val sortText = MutableStateFlow<CharSequence?>(null)
+    private val userId = applicationContext.tokenPrefs().getString(C.USER_ID, null)
+    private val pinStore = FollowedChannelPins(applicationContext.prefs(), userId)
+    private val pins = MutableStateFlow(pinStore.read())
 
     val sort: String
         get() = filter.value?.sort ?: FollowedChannelsSortDialog.SORT_LAST_BROADCAST
@@ -45,19 +50,19 @@ class FollowedChannelsViewModel @Inject constructor(
         get() = filter.value?.order ?: FollowedChannelsSortDialog.ORDER_DESC
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val flow = filter.flatMapLatest { filter ->
+    val flow = combine(filter, pins) { selected, pinned -> selected to pinned }.flatMapLatest { (selected, pinned) ->
         Pager(
             PagingConfig(pageSize = 15, prefetchDistance = 5, initialLoadSize = 15)
         ) {
             FollowedChannelsDataSource(
-                userId = applicationContext.tokenPrefs().getString(C.USER_ID, null),
-                sort = when (sort) {
+                userId = userId,
+                sort = when (selected?.sort) {
                     FollowedChannelsSortDialog.SORT_FOLLOWED_AT -> "created_at"
                     FollowedChannelsSortDialog.SORT_ALPHABETICALLY -> "login"
                     FollowedChannelsSortDialog.SORT_LAST_BROADCAST -> "last_broadcast"
                     else -> "last_broadcast"
                 },
-                order = when (order) {
+                order = when (selected?.order) {
                     FollowedChannelsSortDialog.ORDER_DESC -> "desc"
                     FollowedChannelsSortDialog.ORDER_ASC -> "asc"
                     else -> "desc"
@@ -77,9 +82,19 @@ class FollowedChannelsViewModel @Inject constructor(
                     if (enabled) key else null
                 },
                 networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                pinnedChannels = pinned,
             )
         }.flow
     }.cachedIn(viewModelScope)
+
+    fun setPinned(channel: User, pinned: Boolean) {
+        val id = channel.id?.takeIf { it.isNotBlank() } ?: return
+        val current = pins.value
+        if (pinned == current.any { it.id == id }) return
+        val updated = if (pinned) current + channel else current.filterNot { it.id == id }
+        pinStore.write(updated)
+        pins.value = updated
+    }
 
     suspend fun getSortChannel(id: String): SortChannel? {
         return sortChannelRepository.getById(id)

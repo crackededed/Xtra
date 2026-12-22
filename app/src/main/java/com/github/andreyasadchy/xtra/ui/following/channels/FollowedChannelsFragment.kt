@@ -20,7 +20,7 @@ import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.CommonRecyclerViewLayoutBinding
 import com.github.andreyasadchy.xtra.databinding.SortBarBinding
 import com.github.andreyasadchy.xtra.model.ui.SortChannel
-import com.github.andreyasadchy.xtra.model.ui.User
+import com.github.andreyasadchy.xtra.model.ui.FollowedChannelRow
 import com.github.andreyasadchy.xtra.ui.common.FragmentHost
 import com.github.andreyasadchy.xtra.ui.common.PagedListFragment
 import com.github.andreyasadchy.xtra.ui.common.Scrollable
@@ -37,7 +37,7 @@ class FollowedChannelsFragment : PagedListFragment(), Scrollable, Sortable, Foll
     private var _binding: CommonRecyclerViewLayoutBinding? = null
     private val binding get() = _binding!!
     private val viewModel: FollowedChannelsViewModel by viewModels()
-    private lateinit var pagingAdapter: PagingDataAdapter<User, out RecyclerView.ViewHolder>
+    private lateinit var pagingAdapter: PagingDataAdapter<FollowedChannelRow, out RecyclerView.ViewHolder>
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = CommonRecyclerViewLayoutBinding.inflate(inflater, container, false)
@@ -46,7 +46,7 @@ class FollowedChannelsFragment : PagedListFragment(), Scrollable, Sortable, Foll
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        pagingAdapter = FollowedChannelsAdapter(this)
+        pagingAdapter = FollowedChannelsAdapter(this, viewModel::setPinned)
         setAdapter(binding.recyclerView, pagingAdapter)
         updateEmptyHint()
         ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
