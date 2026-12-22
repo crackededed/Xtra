@@ -499,7 +499,7 @@
         android:layout_toStartOf="@id/duration"
         android:layout_toEndOf="@id/position">
 
-        <androidx.media3.ui.DefaultTimeBar
+        <com.github.andreyasadchy.xtra.ui.view.VodTimeBar
             android:id="@+id/progressBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -346,6 +346,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     override fun getPlayerVideoType() = videoType
     override fun getCurrentPosition(): Long? = null
     override fun getDuration(): Long = 0L
+
+    /** Playing the recording of a broadcast that is still going, so more of it and its chat will follow. */
+    open fun isRecordingGrowing(): Boolean = liveRewindOrigin() != null && !isLocalReplay()
     override fun getCurrentSpeed(): Float? = null
     open fun getCurrentVolume(): Float? = null
     open fun playPause() {}
@@ -2040,6 +2043,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                     onVodResumeReadSucceeded(state.videoId, state.accountId, state.remoteSeconds)
                                 }
                             }
+                        }
+                    }
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            viewModel.mutedSegments.collectLatest { progressBar.setMutedSegments(it.orEmpty()) }
                         }
                     }
                     if (requireContext().prefs().getBoolean(C.PLAYER_MENU_BOOKMARK, true)) {
@@ -4134,6 +4142,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             )
             if (videoType == VIDEO) {
                 val videoId = requireArguments().getString(KEY_VIDEO_ID)
+                if (!videoId.isNullOrBlank()) {
+                    viewModel.loadMutedSegments(
+                        videoId,
+                        requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                        TwitchApiHelper.getGQLHeaders(requireContext()),
+                    )
+                }
                 if (!videoId.isNullOrBlank() && (requireContext().prefs().getBoolean(C.PLAYER_GAMESBUTTON, true) || requireContext().prefs().getBoolean(C.PLAYER_MENU_GAMES, false))) {
                     viewModel.loadGamesList(
                         videoId,
@@ -5057,6 +5072,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                 TwitchApiHelper.getGQLHeaders(requireContext(), true),
                                 TwitchApiHelper.getHelixHeaders(requireContext()),
                             )
+                            if (!videoId.isNullOrBlank()) {
+                                viewModel.loadMutedSegments(
+                                    videoId,
+                                    requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                                    TwitchApiHelper.getGQLHeaders(requireContext()),
+                                )
+                            }
                             if (!videoId.isNullOrBlank() && (requireContext().prefs().getBoolean(C.PLAYER_GAMESBUTTON, true) || requireContext().prefs().getBoolean(C.PLAYER_MENU_GAMES, false))) {
                                 viewModel.loadGamesList(
                                     videoId,

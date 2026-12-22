@@ -905,6 +905,8 @@ class Media3Fragment : PlayerFragment() {
 
     override fun getDuration() = player?.duration ?: 0L
 
+    override fun isRecordingGrowing() = player.isPlaylistGrowing(isRemotePlayback()) ?: super.isRecordingGrowing()
+
     override fun getCurrentSpeed() = player?.playbackParameters?.speed
 
     override fun getCurrentVolume() = player?.volume

@@ -1032,6 +1032,17 @@ Turn on Player settings → Gestures → Extended zoom.
   MediaPlayer alternative still opens and switches correctly. Cover an older
   Android device as well as current Android, plus TV and foldable/window changes.
 
+### Replay chat that keeps going
+
+- [ ] VoD: watch until chat moves, turn the network off long enough for chat to run
+  out while the video still plays from its buffer, then turn it on. Chat continues
+  without seeking or reopening the player.
+- [ ] Rewind a busy live channel through its recording and watch for at least 10
+  minutes: chat keeps following the video, without repeated messages.
+- [ ] Seek back and forward, change speed, pause for a minute, minimize/restore and
+  use PiP during both: chat matches the new position and does not double.
+- [ ] Watch a VoD to its end: chat stops normally. Go live returns to live chat.
+
 ### Portrait live rewind (performance stack)
 
 - [ ] Portrait live player: the bottom-left rewind action opens the existing
@@ -1243,6 +1254,19 @@ Launcher entry `ui/main/LaunchActivity.kt`
 - [ ] Minimize/restore, close/reopen, switch VoDs/live streams, rotate and enter/leave
   PiP/background during a drag. No old preview or image request survives.
 - [ ] Live/VoD playback, speed/quality, gestures and floating chat remain usable.
+
+### Muted VoD parts
+
+- [ ] A VoD with muted parts shows them in red on the seek bar in portrait,
+  landscape and on a tablet, and the sound drops out where the red starts and
+  returns where it ends.
+- [ ] The scrubber stays visible while playing and dragging across a red part, and
+  seek previews still line up with the thumb.
+- [ ] VoDs without muted parts, live streams, clips and downloads show no red.
+  Spoiler-free VoDs still hide the whole bar.
+- [ ] Switch from a VoD with muted parts to one without, minimize/restore,
+  close/reopen and rotate: marks belong to the current video.
+- [ ] Android TV: the bar can still be focused and moved with the D-pad.
 
 ### Floating chat redesign
 
