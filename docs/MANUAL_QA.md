@@ -1229,6 +1229,8 @@ Launcher entry `ui/main/LaunchActivity.kt`
 - [ ] Close it with the button, Back and a tap outside. Minimize, enter PiP and switch
   streams with it open: it goes away and playback continues.
 - [ ] A Spoiler Shield title: the first tap reveals it, the second opens it.
+- [ ] Android TV: the title can be reached with the D-pad on live, VoD and clips; OK opens
+  the whole title and Back closes it.
 
 ### VoD seek previews (performance stack)
 

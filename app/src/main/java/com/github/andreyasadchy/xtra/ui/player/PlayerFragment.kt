@@ -1788,6 +1788,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         minimize()
                     }
                 }
+                title.keepPlayerTitleReadable()
                 val titleText = requireArguments().getString(KEY_TITLE)
                 if (!titleText.isNullOrBlank() && requireContext().prefs().getBoolean(C.PLAYER_TITLE, true)) {
                     title.visibility = View.VISIBLE
@@ -3509,6 +3510,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         boundGameName = gameName
         if (!view.isVisible || visibleTitle.isNullOrBlank() || viewModel.spoilerRevealedTitle == visibleTitle) return
         if (!SpoilerShield.hidesTitle(requireContext().prefs(), playerSpoilerSubject(gameId, gameName))) return
+        // The title may be open in full from before it was protected.
+        titleDialog?.dismiss()
         view.text = getString(R.string.spoiler_shield_title_hidden)
         view.setOnClickListener {
             viewModel.spoilerRevealedTitle = visibleTitle

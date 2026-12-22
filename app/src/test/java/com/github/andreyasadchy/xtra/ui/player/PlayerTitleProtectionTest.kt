@@ -17,6 +17,7 @@ import com.github.andreyasadchy.xtra.util.prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -140,6 +141,24 @@ class PlayerTitleProtectionTest {
         assertNull(ShadowDialog.getLatestDialog())
         binding.playerControls.title.performClick()
         assertEquals("Secret", dialogText())
+    }
+
+    @Test fun `a new rule closes a title that is open`() {
+        binding.playerControls.title.performClick()
+        assertTrue(ShadowDialog.getLatestDialog().isShowing)
+        protectChannel()
+        fragment.refreshPlayerTitleProtection()
+        assertFalse(ShadowDialog.getLatestDialog().isShowing)
+        assertEquals(hiddenLabel, shownTitle)
+    }
+
+    @Test fun `a title that becomes protected with its category closes`() {
+        SpoilerShield.saveRules(context.prefs(), SpoilerShieldRules(categories = listOf(ProtectedCategory(id = "g2"))))
+        binding.playerControls.title.performClick()
+        fragment.updateStreamInfo("Secret", "g1", "chess", "Chess")
+        assertTrue("an ordinary update leaves it open", ShadowDialog.getLatestDialog().isShowing)
+        fragment.updateStreamInfo("Secret", "g2", "go", "Go")
+        assertFalse(ShadowDialog.getLatestDialog().isShowing)
     }
 
     private fun dialogText() =
