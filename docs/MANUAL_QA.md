@@ -212,6 +212,11 @@ button read "Try again" while the first try was still on its way.
   messages appear, plus a gray quote row above each reply.
 - [ ] Floating chat shows the history the same way.
 
+### Recent chat request ownership
+
+- [ ] On a slow connection, let live chat open and reconnect while loading history. Check simultaneous history requests for the same channel coalesce, and a later deliberate reconnect can still load history. Switch streams during a pending load and check the new chat never shows the old channel's history.
+- [ ] Interrupt a history request by losing the network or backgrounding the app. Check automatic reconnect fetches the interrupted history once. Repeat after history has arrived and check it does not duplicate.
+
 ### Vote in polls and predictions from chat (required, #129)
 
 Needs a channel running a poll or a prediction, and an account signed in with a web

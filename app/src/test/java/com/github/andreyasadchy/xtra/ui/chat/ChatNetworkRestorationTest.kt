@@ -2,7 +2,14 @@ package com.github.andreyasadchy.xtra.ui.chat
 
 import android.app.Application
 import android.os.Bundle
+import android.os.Looper
+import androidx.core.content.edit
+import com.github.andreyasadchy.xtra.model.misc.RecentMessagesResponse
+import com.github.andreyasadchy.xtra.repository.PlayerRepository
+import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.chat.ChatReadWebSocket
+import com.github.andreyasadchy.xtra.util.prefs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -12,6 +19,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.*
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.util.ReflectionHelpers
@@ -20,8 +28,46 @@ import org.robolectric.util.ReflectionHelpers
 @Config(application = Application::class, sdk = [23, 28])
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class ChatNetworkRestorationTest {
-    private fun model() = spy(ChatViewModel(RuntimeEnvironment.getApplication(),
-        mock(), mock(), mock(), mock(), null, Json)).also {
+    @Test fun `overlapping history loads coalesce and reconnect retries only interrupted history`() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.prefs()
+        val original = prefs.getBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, true)
+            .takeIf { prefs.contains(C.CHAT_USE_GQL_RECENT_MESSAGES) }
+        prefs.edit { putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, false) }
+        val player: PlayerRepository = mock()
+        val pending = CompletableDeferred<RecentMessagesResponse>()
+        whenever(player.loadRecentMessages("OkHttp", "example", "100")).doSuspendableAnswer { pending.await() }
+        val model = model(player)
+        ReflectionHelpers.setField(model, "chatReadJob", Job())
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            model.loadRecentMessages("OkHttp", "123", "example")
+            model.loadRecentMessages("OkHttp", "123", "example")
+            looper.idle()
+            verify(player, times(1)).loadRecentMessages("OkHttp", "example", "100")
+
+            model.onNetworkLost()
+            pending.complete(RecentMessagesResponse(emptyList()))
+            looper.idle()
+            model.resumeLive("123", "example")
+            looper.idle()
+            verify(player, times(2)).loadRecentMessages("OkHttp", "example", "100")
+
+            model.resumeLive("123", "example")
+            looper.idle()
+            verify(player, times(2)).loadRecentMessages("OkHttp", "example", "100")
+        } finally {
+            pending.cancel()
+            ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
+            prefs.edit {
+                if (original == null) remove(C.CHAT_USE_GQL_RECENT_MESSAGES)
+                else putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, original)
+            }
+        }
+    }
+
+    private fun model(player: PlayerRepository = mock()) = spy(ChatViewModel(RuntimeEnvironment.getApplication(),
+        mock(), mock(), mock(), player, null, Json)).also {
         doNothing().whenever(it).startLiveChat(anyOrNull(), any())
     }
 
