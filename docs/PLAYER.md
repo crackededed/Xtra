@@ -795,8 +795,9 @@ received messages only go to the log. `LiveChatReplay` asks four times a second 
 moment on screen was broadcast and shows the messages up to it. That one question covers
 pause, speed and seeking. `DvrTimeline` answers it from each segment's own
 PROGRAM-DATE-TIME, because gaps make a single offset wrong. Recent chat loaded on a new
-connection fills the short gap of the handoff, and after a lost connection or time in the
-background up to 800 missed messages are added to the log (with Recent chat on). The viewer's own new messages show at once.
+connection fills the short gap of the handoff, and each time chat reconnects the missed
+messages are fetched into the log (with Recent chat on; the history service returns at most 800).
+Only the player's chat saves, not the Chat tab of a channel page. The viewer's own new messages show at once.
 Messages a moderator deletes, and those of timed-out or banned viewers, leave the log even
 when their notices are hidden. If the video has no broadcast times, chat stays live and a
 toast says so.

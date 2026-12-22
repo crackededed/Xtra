@@ -112,6 +112,9 @@ class ChatViewModel @Inject constructor(
     /** Set while live chat is kept for the local rewind buffer. */
     @Volatile private var savedChatChannel: String? = null
     @Volatile private var liveChatReplay: LiveChatReplay? = null
+    private var liveChatReplayJob: Job? = null
+    private var hasJoinedChat = false
+    private var recentMessagesLoaded = false
 
     /** Broadcast time of the moment on screen during a local rewind. Set by [ChatFragment] while its view exists. */
     var rewindClock: (() -> Long?)? = null
@@ -178,12 +181,13 @@ class ChatViewModel @Inject constructor(
     val autoCompleteList = mutableListOf<Any?>()
     private val chatters = ConcurrentHashMap<String, Chatter>()
 
-    fun startLive(networkLibrary: String?, channelId: String?, channelLogin: String?, channelName: String?, streamId: String?, followsRewind: Boolean = false) {
+    fun startLive(networkLibrary: String?, channelId: String?, channelLogin: String?, channelName: String?, streamId: String?, savesChat: Boolean = false, followsRewind: Boolean = false) {
         if (chatReadIRC == null && chatReadWebSocket == null && eventSub == null && channelLogin != null) {
             messageStore.limit = applicationContext.prefs().getInt(C.CHAT_LIMIT, 600)
             this.streamId = streamId
-            savedChatChannel = (channelId ?: channelLogin).takeIf { applicationContext.prefs().getBoolean(C.PLAYER_LIVE_DVR, false) }
-            if (followsRewind) savedChatChannel?.let(::startLiveChatReplay)
+            savedChatChannel = (channelId ?: channelLogin).takeIf { savesChat && applicationContext.prefs().getBoolean(C.PLAYER_LIVE_DVR, false) }
+            savedChatChannel?.let(liveDvr::openChatLog)
+            if (followsRewind) startLiveChatReplay()
             startLiveChat(channelId, channelLogin)
             addChatter(channelName)
             loadEmotes(channelId, channelLogin)
@@ -200,16 +204,18 @@ class ChatViewModel @Inject constructor(
     }
 
     /** Live chat stays connected during a local rewind, but what it receives waits in the log. */
-    private fun startLiveChatReplay(channel: String) {
+    fun startLiveChatReplay() {
+        val log = savedChatChannel?.let(liveDvr::openChatLog) ?: return
         val replay = LiveChatReplay(
-            log = liveDvr.chatLog(channel),
+            log = log,
             clock = { rewindClock?.invoke() },
             ownUserId = applicationContext.tokenPrefs().getString(C.USER_ID, null)?.takeIf { it.isNotBlank() },
             show = ::showMessage,
             clear = ::clearChatMessages,
         )
         liveChatReplay = replay
-        viewModelScope.launch(Dispatchers.Main) { replay.run() }
+        liveChatReplayJob?.cancel()
+        liveChatReplayJob = viewModelScope.launch(Dispatchers.Main) { replay.run() }
     }
 
     fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, startTime: Int = 0, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?, isRecordingGrowing: () -> Boolean = { false }) {
@@ -225,9 +231,21 @@ class ChatViewModel @Inject constructor(
     fun resumeLive(channelId: String?, channelLogin: String?) {
         if ((chatReadJob?.isActive == false) && channelLogin != null && autoReconnect) {
             startLiveChat(channelId, channelLogin)
-            val interrupted = recentMessagesChannel == (channelId to channelLogin)
-            if ((interrupted || savedChatChannel != null) && applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)) {
-                loadRecentMessages(applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin, missedOnly = !interrupted)
+            if (recentMessagesChannel == (channelId to channelLogin) &&
+                applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)
+            ) {
+                loadRecentMessages(applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin)
+            }
+        }
+    }
+
+    /** Fills the gap a lost connection left in the saved chat, also when the socket reconnected by itself. */
+    internal fun onChatJoined(channelId: String?, channelLogin: String) {
+        viewModelScope.launch {
+            val missedMessages = hasJoinedChat || !recentMessagesLoaded
+            hasJoinedChat = true
+            if (missedMessages && savedChatChannel != null && applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)) {
+                loadRecentMessages(applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin, missedOnly = true)
             }
         }
     }
@@ -626,7 +644,7 @@ class ChatViewModel @Inject constructor(
         loadEmotes(channelId, channelLogin)
     }
 
-    /** With [missedOnly], fills the gap in the chat saved for a rewind after a reconnect. The chat on screen stays as it is. */
+    /** With [missedOnly], adds to the chat saved for a rewind. The chat on screen stays as it is. */
     fun loadRecentMessages(networkLibrary: String?, channelId: String?, channelLogin: String, missedOnly: Boolean = false) {
         val channel = channelId to channelLogin
         if (recentMessagesJob?.isActive == true && recentMessagesChannel == channel) return
@@ -668,8 +686,8 @@ class ChatViewModel @Inject constructor(
                 }
                 val visible = list.mapNotNull(messageFilter::visibleLine)
                 if (isActive) {
-                    savedChatChannel?.let { channel ->
-                        val log = liveDvr.chatLog(channel)
+                    recentMessagesLoaded = true
+                    savedChatChannel?.let(liveDvr::chatLog)?.let { log ->
                         log.addHistory(visible)
                         deleted.forEach { it(log) }
                     }
@@ -768,7 +786,7 @@ class ChatViewModel @Inject constructor(
 
     fun onMessage(message: ChatMessage) {
         val visible = messageFilter.visibleLine(message) ?: return
-        val saved = savedChatChannel?.let { liveDvr.chatLog(it).add(visible) } == true
+        val saved = savedChatChannel?.let(liveDvr::chatLog)?.add(visible) == true
         // Notices about the connection or a failed message have no time, so they are never held back.
         val replay = liveChatReplay
         if (replay == null || !saved || replay.showsNow(visible)) showMessage(visible)
@@ -782,7 +800,7 @@ class ChatViewModel @Inject constructor(
 
     /** Also when the notice about it is turned off: a rewind must not bring back what a moderator removed. */
     private fun removeSavedMessages(notice: ChatMessage) {
-        savedChatChannel?.let { liveDvr.chatLog(it).removeSentBy(notice.userId, notice.userLogin, notice.timestamp) }
+        savedChatChannel?.let(liveDvr::chatLog)?.removeSentBy(notice.userId, notice.userLogin, notice.timestamp)
     }
 
     private fun clearChatMessages() {
@@ -984,6 +1002,8 @@ class ChatViewModel @Inject constructor(
 
     fun disconnect() {
         stopLiveChat()
+        liveChatReplayJob?.cancel()
+        liveChatReplay = null
         recentMessagesChannel = null
         raid.reset()
         poll.reset()
@@ -1008,6 +1028,7 @@ class ChatViewModel @Inject constructor(
     ) : ChatReadWebSocket.Listener {
         override suspend fun onConnect() {
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.chat_join).format(channelLogin)))
+            onChatJoined(channelId, channelLogin)
         }
 
         override suspend fun onChatMessage(message: String, userNotice: Boolean) {
@@ -1131,6 +1152,7 @@ class ChatViewModel @Inject constructor(
     ) : EventSubWebSocket.Listener {
         override suspend fun onConnect() {
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.chat_join).format(channelLogin)))
+            onChatJoined(channelId, channelLogin)
         }
 
         override suspend fun onWelcomeMessage(sessionId: String) {
