@@ -225,10 +225,9 @@ class ChatViewModel @Inject constructor(
     fun resumeLive(channelId: String?, channelLogin: String?) {
         if ((chatReadJob?.isActive == false) && channelLogin != null && autoReconnect) {
             startLiveChat(channelId, channelLogin)
-            if (recentMessagesChannel == (channelId to channelLogin) &&
-                applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)
-            ) {
-                loadRecentMessages(applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin)
+            val interrupted = recentMessagesChannel == (channelId to channelLogin)
+            if ((interrupted || savedChatChannel != null) && applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)) {
+                loadRecentMessages(applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelId, channelLogin, missedOnly = !interrupted)
             }
         }
     }
@@ -627,14 +626,15 @@ class ChatViewModel @Inject constructor(
         loadEmotes(channelId, channelLogin)
     }
 
-    fun loadRecentMessages(networkLibrary: String?, channelId: String?, channelLogin: String) {
+    /** With [missedOnly], fills the gap in the chat saved for a rewind after a reconnect. The chat on screen stays as it is. */
+    fun loadRecentMessages(networkLibrary: String?, channelId: String?, channelLogin: String, missedOnly: Boolean = false) {
         val channel = channelId to channelLogin
         if (recentMessagesJob?.isActive == true && recentMessagesChannel == channel) return
         recentMessagesJob?.cancel()
-        recentMessagesChannel = channel
+        recentMessagesChannel = channel.takeUnless { missedOnly }
         recentMessagesJob = viewModelScope.launch {
             try {
-                val limit = applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100)
+                val limit = if (missedOnly) MAX_RECENT_MESSAGES else applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100)
                 val list = mutableListOf<ChatMessage>()
                 val deleted = mutableListOf<(LiveChatLog) -> Unit>()
                 val twitchMessages = loadTwitchRecentMessages(networkLibrary, channelId, channelLogin)
@@ -674,7 +674,7 @@ class ChatViewModel @Inject constructor(
                         deleted.forEach { it(log) }
                     }
                 }
-                if (isActive && liveChatReplay == null && visible.isNotEmpty() && messageStore.prepend(visible)) {
+                if (isActive && !missedOnly && liveChatReplay == null && visible.isNotEmpty() && messageStore.prepend(visible)) {
                     scheduleMessageDrain()
                 }
             } catch (e: CancellationException) {
@@ -2883,6 +2883,8 @@ class ChatViewModel @Inject constructor(
 
     companion object {
         private const val MESSAGE_BATCH_MS = 100L
+        /** The most the history service returns. */
+        private const val MAX_RECENT_MESSAGES = 800
 
         private var savedEmoteSets: List<String>? = null
         private var savedUserEmotes: List<TwitchEmote>? = null
