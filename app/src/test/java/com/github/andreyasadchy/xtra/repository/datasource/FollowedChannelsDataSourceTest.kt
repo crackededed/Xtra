@@ -26,17 +26,21 @@ class FollowedChannelsDataSourceTest {
     private suspend fun source(
         local: List<LocalFollowChannel> = emptyList(),
         pins: List<User> = emptyList(),
+        sort: String = "login",
+        order: String = "asc",
+        watched: Map<String, Long> = emptyMap(),
     ): FollowedChannelsDataSource {
         whenever(localFollows.loadFollows()).thenReturn(local)
         whenever(graphQL.loadQueryUsersLastBroadcast(eq("OkHttp"), eq(headers), any(), isNull()))
             .thenReturn(ApolloResponse.Builder(UsersLastBroadcastQuery(), UUID.randomUUID())
                 .data(UsersLastBroadcastQuery.Data(emptyList())).build())
         return FollowedChannelsDataSource(
-            sort = "login", order = "asc", userId = "viewer", localFollowsChannel = localFollows,
+            sort = sort, order = order, userId = "viewer", localFollowsChannel = localFollows,
             offlineRepository = mock(), bookmarksRepository = mock(), gqlHeaders = headers,
             graphQLRepository = graphQL, helixHeaders = emptyMap(), helixRepository = mock(),
             enableIntegrity = true, apiPref = listOf(C.GQL_PERSISTED_QUERY), networkLibrary = "OkHttp",
             pinnedChannels = pins,
+            loadWatchedSeconds = { watched },
         )
     }
 
@@ -96,6 +100,31 @@ class FollowedChannelsDataSourceTest {
             .thenReturn(FollowedChannelsResponse(errors = listOf(Error("failed integrity check"))))
         val result = source.load(PagingSource.LoadParams.Append(2, 100, false))
         assertTrue(result is PagingSource.LoadResult.Error)
+        assertEquals("failed integrity check", (result as PagingSource.LoadResult.Error).throwable.message)
+    }
+
+    @Test fun `most watched channel on a later page comes first`() = runTest {
+        val source = source(sort = "watched", order = "desc", watched = mapOf("2" to 60L, "elsewhere" to 900L))
+        whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, "page-2")).thenReturn(page("2", "end", false))
+        val result = firstPage(source)
+        assertEquals(listOf("2", "1"), result.data.map { it.channel.id })
+        assertNull(result.nextKey)
+    }
+
+    @Test fun `a later page that fails leaves the rest to normal paging`() = runTest {
+        val source = source(sort = "watched", order = "desc")
+        whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, "page-2")).thenThrow(RuntimeException("offline"))
+        val result = firstPage(source)
+        assertEquals(listOf("1"), result.data.map { it.channel.id })
+        assertEquals(2, result.nextKey)
+    }
+
+    @Test fun `an integrity failure on a later page is reported while sorting by watched`() = runTest {
+        val source = source(sort = "watched", order = "desc")
+        whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, null)).thenReturn(page("1", "page-2", true))
+        whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, "page-2"))
+            .thenReturn(FollowedChannelsResponse(errors = listOf(Error("failed integrity check"))))
+        val result = source.load(PagingSource.LoadParams.Refresh(null, 100, false))
         assertEquals("failed integrity check", (result as PagingSource.LoadResult.Error).throwable.message)
     }
 }

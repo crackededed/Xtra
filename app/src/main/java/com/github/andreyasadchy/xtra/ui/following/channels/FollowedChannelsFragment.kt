@@ -84,6 +84,7 @@ class FollowedChannelsFragment : PagedListFragment(), Scrollable, Sortable, Foll
                             FollowedChannelsSortDialog.SORT_FOLLOWED_AT -> R.string.time_followed
                             FollowedChannelsSortDialog.SORT_ALPHABETICALLY -> R.string.alphabetically
                             FollowedChannelsSortDialog.SORT_LAST_BROADCAST -> R.string.last_broadcast
+                            FollowedChannelsSortDialog.SORT_WATCHED -> R.string.most_watched_by_me
                             else -> R.string.last_broadcast
                         }
                     ),
@@ -114,7 +115,8 @@ class FollowedChannelsFragment : PagedListFragment(), Scrollable, Sortable, Foll
             ).show(childFragmentManager, null)
         }
         viewLifecycleOwner.lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // The tabs share one bar, and all of them are STARTED.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.sortText.collectLatest {
                     sortBar.sortText.text = it
                 }

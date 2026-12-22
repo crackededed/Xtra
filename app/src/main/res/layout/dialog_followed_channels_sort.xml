@@ -39,6 +39,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/last_broadcast" />
+
+            <RadioButton
+                android:id="@+id/most_watched"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/most_watched_by_me" />
         </RadioGroup>
 
         <RadioGroup
