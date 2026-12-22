@@ -158,6 +158,18 @@
         android:title="@string/settings_group_messages"
         app:iconSpaceReserved="false">
 
+        <EditTextPreference
+            android:key="chat_filter_users"
+            android:summary="@string/chat_filter_users_summary"
+            android:title="@string/chat_filter_users"
+            app:iconSpaceReserved="false" />
+
+        <EditTextPreference
+            android:key="chat_filter_phrases"
+            android:summary="@string/chat_filter_phrases_summary"
+            android:title="@string/chat_filter_phrases"
+            app:iconSpaceReserved="false" />
+
         <SeekBarPreference
             android:defaultValue="600"
             android:key="chat_limit"

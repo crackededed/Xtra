@@ -2,7 +2,9 @@ package com.github.andreyasadchy.xtra.repository.datasource
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import com.github.andreyasadchy.xtra.model.ui.FollowedChannelRow
 import com.github.andreyasadchy.xtra.model.ui.User
+import com.github.andreyasadchy.xtra.model.ui.placeFollowedChannelPins
 import com.github.andreyasadchy.xtra.repository.BookmarksRepository
 import com.github.andreyasadchy.xtra.repository.GraphQLRepository
 import com.github.andreyasadchy.xtra.repository.HelixRepository
@@ -24,11 +26,12 @@ class FollowedChannelsDataSource(
     private val enableIntegrity: Boolean,
     private val apiPref: List<String>,
     private val networkLibrary: String?,
-) : PagingSource<Int, User>() {
+    private val pinnedChannels: List<User> = emptyList(),
+) : PagingSource<Int, FollowedChannelRow>() {
     private var api: String? = null
     private var offset: String? = null
 
-    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, User> {
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, FollowedChannelRow> {
         return if (!offset.isNullOrBlank()) {
             val list = mutableListOf<User>()
             val result = try {
@@ -37,7 +40,7 @@ class FollowedChannelsDataSource(
                 null
             }?.let {
                 if (it is LoadResult.Error && it.throwable.message == "failed integrity check") {
-                    return it
+                    return LoadResult.Error(it.throwable)
                 }
                 it as? LoadResult.Page
             }
@@ -60,7 +63,7 @@ class FollowedChannelsDataSource(
                 }
             }
             LoadResult.Page(
-                data = list,
+                data = placeFollowedChannelPins(list, pinnedChannels, firstPage = false),
                 prevKey = null,
                 nextKey = result?.nextKey
             )
@@ -89,7 +92,7 @@ class FollowedChannelsDataSource(
                     }
                 }?.let {
                     if (it is LoadResult.Error && it.throwable.message == "failed integrity check") {
-                        return it
+                        return LoadResult.Error(it.throwable)
                     }
                     it as? LoadResult.Page
                 }
@@ -196,7 +199,7 @@ class FollowedChannelsDataSource(
                 }
             }
             LoadResult.Page(
-                data = sorted,
+                data = placeFollowedChannelPins(sorted, pinnedChannels, firstPage = true),
                 prevKey = null,
                 nextKey = result?.nextKey
             )
@@ -298,7 +301,7 @@ class FollowedChannelsDataSource(
         )
     }
 
-    override fun getRefreshKey(state: PagingState<Int, User>): Int? {
+    override fun getRefreshKey(state: PagingState<Int, FollowedChannelRow>): Int? {
         return state.anchorPosition?.let { anchorPosition ->
             val anchorPage = state.closestPageToPosition(anchorPosition)
             anchorPage?.prevKey?.plus(1) ?: anchorPage?.nextKey?.minus(1)

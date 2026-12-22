@@ -6,6 +6,7 @@ import com.github.andreyasadchy.xtra.graphql.UsersLastBroadcastQuery
 import com.github.andreyasadchy.xtra.model.gql.Error
 import com.github.andreyasadchy.xtra.model.gql.PageInfo
 import com.github.andreyasadchy.xtra.model.gql.followed.FollowedChannelsResponse
+import com.github.andreyasadchy.xtra.model.ui.FollowedChannelRow
 import com.github.andreyasadchy.xtra.model.ui.LocalFollowChannel
 import com.github.andreyasadchy.xtra.model.ui.User
 import com.github.andreyasadchy.xtra.repository.GraphQLRepository
@@ -22,7 +23,10 @@ class FollowedChannelsDataSourceTest {
     private val localFollows: LocalFollowChannelRepository = mock()
     private val headers = mapOf(C.HEADER_TOKEN to "test-only-token")
 
-    private suspend fun source(local: List<LocalFollowChannel> = emptyList()): FollowedChannelsDataSource {
+    private suspend fun source(
+        local: List<LocalFollowChannel> = emptyList(),
+        pins: List<User> = emptyList(),
+    ): FollowedChannelsDataSource {
         whenever(localFollows.loadFollows()).thenReturn(local)
         whenever(graphQL.loadQueryUsersLastBroadcast(eq("OkHttp"), eq(headers), any(), isNull()))
             .thenReturn(ApolloResponse.Builder(UsersLastBroadcastQuery(), UUID.randomUUID())
@@ -32,6 +36,7 @@ class FollowedChannelsDataSourceTest {
             offlineRepository = mock(), bookmarksRepository = mock(), gqlHeaders = headers,
             graphQLRepository = graphQL, helixHeaders = emptyMap(), helixRepository = mock(),
             enableIntegrity = true, apiPref = listOf(C.GQL_PERSISTED_QUERY), networkLibrary = "OkHttp",
+            pinnedChannels = pins,
         )
     }
 
@@ -43,7 +48,7 @@ class FollowedChannelsDataSourceTest {
         )),
     )
 
-    private suspend fun firstPage(source: FollowedChannelsDataSource): PagingSource.LoadResult.Page<Int, User> {
+    private suspend fun firstPage(source: FollowedChannelsDataSource): PagingSource.LoadResult.Page<Int, FollowedChannelRow> {
         whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, null))
             .thenReturn(page("1", "page-2", true))
         return source.load(PagingSource.LoadParams.Refresh(null, 100, false)) as PagingSource.LoadResult.Page
@@ -56,9 +61,9 @@ class FollowedChannelsDataSourceTest {
         whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, "page-2"))
             .thenReturn(page("2", "end", false))
         val second = source.load(PagingSource.LoadParams.Append(2, 100, false)) as PagingSource.LoadResult.Page
-        assertEquals(listOf("2"), second.data.map { it.id })
-        assertTrue(second.data.single().accountFollow)
-        assertFalse(second.data.single().localFollow)
+        assertEquals(listOf("2"), second.data.map { it.channel.id })
+        assertTrue(second.data.single().channel.accountFollow)
+        assertFalse(second.data.single().channel.localFollow)
         assertNull(second.nextKey)
         verify(graphQL).loadQueryUsersLastBroadcast("OkHttp", headers, listOf("2"), null)
     }
@@ -67,9 +72,21 @@ class FollowedChannelsDataSourceTest {
         val source = source(listOf(LocalFollowChannel("1", "user1", "User1")))
         val first = firstPage(source)
         assertEquals(1, first.data.size)
-        assertTrue(first.data.single().accountFollow)
-        assertTrue(first.data.single().localFollow)
+        assertTrue(first.data.single().channel.accountFollow)
+        assertTrue(first.data.single().channel.localFollow)
         assertEquals(2, first.nextKey)
+    }
+
+    @Test fun `a later page pin is visible from the first page without a duplicate`() = runTest {
+        val source = source(pins = listOf(User(id = "2", name = "User2")))
+        val first = firstPage(source)
+        assertEquals(listOf("2", "1"), first.data.map { it.channel.id })
+        assertEquals(listOf(true, false), first.data.map { it.pinned })
+        whenever(graphQL.loadFollowedChannels("OkHttp", headers, 100, "page-2"))
+            .thenReturn(page("2", "end", false))
+        val second = source.load(PagingSource.LoadParams.Append(2, 100, false)) as PagingSource.LoadResult.Page
+        assertTrue(second.data.isEmpty())
+        assertNull(second.nextKey)
     }
 
     @Test fun `integrity failures remain errors rather than empty appended pages`() = runTest {

@@ -79,6 +79,26 @@ internal object DvrPlaylistParser {
     }
 }
 
+/** When each part of a replay was broadcast. Parts that say nothing about it have no time. */
+internal class DvrTimeline(segments: List<DvrSegment>) {
+    private val times = segments.map { it.programDateTimeMs }
+    private val starts = LongArray(segments.size)
+
+    init {
+        for (i in 1 until segments.size) starts[i] = starts[i - 1] + segments[i - 1].durationMs
+    }
+
+    val hasTimes: Boolean get() = times.any { it != null }
+
+    /** Gaps in the saved video make one offset for the whole replay wrong, so each segment has its own. */
+    fun broadcastTimeMs(positionMs: Long): Long? {
+        if (starts.isEmpty()) return null
+        val found = starts.binarySearch(positionMs.coerceAtLeast(0L))
+        val index = if (found >= 0) found else -found - 2
+        return times[index]?.plus(positionMs.coerceAtLeast(0L) - starts[index])
+    }
+}
+
 /**
  * Bytes of one segment on their way into the buffer. A disk failure only abandons this
  * copy: the data source feeding it must keep serving the player either way.
@@ -168,6 +188,13 @@ internal class LiveDvrBuffer(
     private var publishedEntries = 0
     private var publishedEnded = false
     private var publishedMs = 0L
+
+    /** Matches the playlist last published for a replay. */
+    @Volatile var timeline = DvrTimeline(emptyList())
+        private set
+
+    /** Broadcast time of the oldest saved video, if it has one. */
+    fun oldestBroadcastTimeMs(): Long? = synchronized(lock) { entries.firstOrNull()?.segment?.programDateTimeMs }
 
     val replayFile: File get() = File(directory, REPLAY_FILE)
 
@@ -374,6 +401,7 @@ internal class LiveDvrBuffer(
         publishedEntries = entries.size
         publishedEnded = ended
         publishedMs = totalMs
+        timeline = DvrTimeline(entries.map { it.segment })
         true
     }
 

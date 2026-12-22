@@ -148,11 +148,6 @@ import com.github.andreyasadchy.xtra.model.ui.Stream
      }
  
      @Test
-     fun `stopProxy initial state is false`() {
-         assertFalse(viewModel.stopProxy)
-     }
- 
-     @Test
      fun `shouldRetry initial state is true`() {
          assertTrue(viewModel.shouldRetry)
      }

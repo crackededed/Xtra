@@ -152,7 +152,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val sourceFactory = ConfiguredMediaSourceFactory(DefaultMediaSourceFactory(this))
         val bridge = PlayerCastBridge(this, enabled = castEnabled(),
-            sourceFactoryChanged = sourceFactory::configure, createLocal = {
+            sourceFactoryChanged = sourceFactory::configure, receiverOnlyEnded = ::retainedReceiverEnded, createLocal = {
             ExoPlayer.Builder(this).apply {
                 setMediaSourceFactory(sourceFactory)
                 setLoadControl(
@@ -705,6 +705,9 @@ class PlaybackService : MediaSessionService() {
                                 } == true
                                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply {
                                     putBoolean(RESULT, adSegment)
+                                    if (controller.packageName == packageName) {
+                                        putString(URI, playlist?.baseUri)
+                                    }
                                 }))
                             }
                             GET_QUALITIES -> {
@@ -801,6 +804,15 @@ class PlaybackService : MediaSessionService() {
             player.clearMediaItems()
             castBridge?.endSession()
         }
+    }
+
+    private fun retainedReceiverEnded() {
+        sourceRequest?.let { PlaybackSessionOwner.sourceStopped(it, prefs()) }
+        sourceRequest = null
+        liveDvr.sourceClosed()
+        sleepTimer?.cancel()
+        sleepTimer = null
+        sleepTimerEndTime = 0L
     }
 
     private fun reinitializeDynamicsProcessing(audioSessionId: Int) {
@@ -961,7 +973,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         mediaSession?.player?.let {
-            if (keepsCastingAfterExit(prefs().getBoolean(C.PLAYER_CAST_KEEP_ON_EXIT, false), it)) return
+            if (keepsCastingAfterExit(prefs().getBoolean(C.PLAYER_CAST_KEEP_ON_EXIT, false), it)) {
+                castBridge?.handoff?.retainReceiverOnly()
+                return
+            }
         }
         savePosition()
         mediaSession?.player?.clearMediaItems()

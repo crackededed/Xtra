@@ -299,6 +299,34 @@ class ChatVotingViewModelTest {
         assertNull(restored.pendingFor(session.copy(accountId = "other"), "event"))
     }
 
+    @Test fun `balance refusals after an unclear spend preserve its transaction`() = runTest {
+        balance(1000)
+        vm.openPrediction(session, "event", "yes")
+        advanceUntilIdle()
+        whenever(voting.predict(any(), any(), any(), any(), any())).thenReturn(ChatVoteResult.Unknown)
+        vm.predict(session, "event", "yes", 100)
+        advanceUntilIdle()
+        val pending = vm.pendingFor(session, "event")!!
+
+        val refusals = listOf(ChatVoteResult.Refused("NOT_ENOUGH_POINTS"), ChatVoteResult.Refused("MAX_POINTS_PER_EVENT", 250, 200))
+        for (refusal in refusals) {
+            if (refusal.maxPoints != null) balance(null)
+            whenever(voting.predict(any(), any(), any(), any(), any())).thenReturn(refusal)
+            vm.predict(session, "event", "yes", 100)
+            advanceUntilIdle()
+            assertEquals(refusal.code, pending, vm.pendingFor(session, "event"))
+            assertEquals(refusal.code, PredictionNotice.UNCONFIRMED, vm.sheet.value.notice)
+            assertNull(vm.sheet.value.pointsLeft)
+        }
+
+        vm.predict(session, "event", "yes", 200)
+        advanceUntilIdle()
+        val ids = argumentCaptor<String>()
+        verify(voting, times(3)).predict(any(), eq("event"), eq("yes"), eq(100), ids.capture())
+        assertEquals(List(3) { pending.transactionId }, ids.allValues)
+        verify(voting, never()).predict(any(), any(), any(), eq(200), any())
+    }
+
     @Test fun `Twitch's refusals become the sheet's notices`() = runTest {
         val cases = mapOf(
             "NOT_ENOUGH_POINTS" to PredictionNotice.INSUFFICIENT,

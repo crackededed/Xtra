@@ -131,6 +131,25 @@ class CastCloseSessionTest {
         verifyClosed(controller)
     }
 
+    @Test fun `app exit retains receiver media while the source acceptance is pending`() {
+        val controller = mock<MediaController>()
+        casting(controller)
+        val fragment = fragment(controller)
+        ReflectionHelpers.setField(fragment, "acceptedStart", false)
+        val bridge = mock<PlayerCastBridge>()
+        val handoff = mock<CastPlaybackHandoff>()
+        whenever(bridge.handoff).thenReturn(handoff)
+        PlaybackSessionOwner.register(controller, bridge)
+        try {
+            fragment.closeOnExit(keepCasting = true)
+            verify(handoff).retainReceiverOnly()
+            verify(controller, never()).sendCustomCommand(any<SessionCommand>(), any())
+            verify(controller).release()
+        } finally {
+            PlaybackSessionOwner.unregister(controller)
+        }
+    }
+
     @Test fun `app exit with the option closes local playback normally`() {
         val controller = mock<MediaController>()
         casting(controller, remote = false)

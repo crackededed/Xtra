@@ -2,7 +2,16 @@ package com.github.andreyasadchy.xtra.ui.chat
 
 import android.app.Application
 import android.os.Bundle
+import android.os.Looper
+import androidx.core.content.edit
+import com.github.andreyasadchy.xtra.model.chat.ChatMessage
+import com.github.andreyasadchy.xtra.model.misc.RecentMessagesResponse
+import com.github.andreyasadchy.xtra.repository.PlayerRepository
+import com.github.andreyasadchy.xtra.ui.player.LiveDvr
+import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.chat.ChatReadWebSocket
+import com.github.andreyasadchy.xtra.util.prefs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -12,16 +21,119 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.*
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [23, 28])
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class ChatNetworkRestorationTest {
-    private fun model() = spy(ChatViewModel(RuntimeEnvironment.getApplication(),
-        mock(), mock(), mock(), mock(), null, Json)).also {
+    @Test fun `overlapping history loads coalesce and reconnect retries only interrupted history`() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.prefs()
+        val original = prefs.getBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, true)
+            .takeIf { prefs.contains(C.CHAT_USE_GQL_RECENT_MESSAGES) }
+        prefs.edit { putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, false) }
+        val player: PlayerRepository = mock()
+        val pending = CompletableDeferred<RecentMessagesResponse>()
+        whenever(player.loadRecentMessages("OkHttp", "example", "100")).doSuspendableAnswer { pending.await() }
+        val model = model(player)
+        ReflectionHelpers.setField(model, "chatReadJob", Job())
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            model.loadRecentMessages("OkHttp", "123", "example")
+            model.loadRecentMessages("OkHttp", "123", "example")
+            looper.idle()
+            verify(player, times(1)).loadRecentMessages("OkHttp", "example", "100")
+
+            model.onNetworkLost()
+            pending.complete(RecentMessagesResponse(emptyList()))
+            looper.idle()
+            model.resumeLive("123", "example")
+            looper.idle()
+            verify(player, times(2)).loadRecentMessages("OkHttp", "example", "100")
+
+            model.resumeLive("123", "example")
+            looper.idle()
+            verify(player, times(2)).loadRecentMessages("OkHttp", "example", "100")
+        } finally {
+            pending.cancel()
+            ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
+            prefs.edit {
+                if (original == null) remove(C.CHAT_USE_GQL_RECENT_MESSAGES)
+                else putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, original)
+            }
+        }
+    }
+
+    @Test fun `a reconnect adds the missed messages to the saved chat but not to the chat on screen`() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.prefs()
+        val original = prefs.getBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, true)
+            .takeIf { prefs.contains(C.CHAT_USE_GQL_RECENT_MESSAGES) }
+        prefs.edit { putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, false) }
+        val player: PlayerRepository = mock()
+        whenever(player.loadRecentMessages("OkHttp", "example", "800")).thenReturn(RecentMessagesResponse(listOf(
+            "@display-name=Ann;id=seen;rm-received-ts=1000;tmi-sent-ts=1000;user-id=1 :ann!ann@ann.tmi.twitch.tv PRIVMSG #example :before",
+            "@display-name=Ben;id=missed;rm-received-ts=2000;tmi-sent-ts=2000;user-id=2 :ben!ben@ben.tmi.twitch.tv PRIVMSG #example :during",
+        )))
+        val log = LiveChatLog { null }
+        log.add(ChatMessage(id = "seen", message = "before", timestamp = 1000))
+        val liveDvr: LiveDvr = mock { on { chatLog("123") } doReturn log }
+        val model = model(player, liveDvr)
+        ReflectionHelpers.setField(model, "savedChatChannel", "123")
+        ReflectionHelpers.setField(model, "recentMessagesLoaded", true)
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            model.onChatJoined("123", "example")
+            looper.idle()
+            verify(player, never()).loadRecentMessages(any(), any(), any())
+            model.onChatJoined("123", "example")
+            looper.idle()
+            assertEquals(listOf("seen", "missed"), log.between(0, 5000).map { it.id })
+            assertTrue(model.chatMessages.isEmpty())
+        } finally {
+            ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
+            prefs.edit {
+                if (original == null) remove(C.CHAT_USE_GQL_RECENT_MESSAGES)
+                else putBoolean(C.CHAT_USE_GQL_RECENT_MESSAGES, original)
+            }
+        }
+    }
+
+    @Test fun `disconnecting stops the chat of a rewind and reconnecting continues it`() {
+        val log = LiveChatLog { null }
+        log.add(ChatMessage(id = "1", message = "hello", timestamp = 1000))
+        val liveDvr: LiveDvr = mock { on { openChatLog("123") } doReturn log }
+        val model = model(liveDvr = liveDvr)
+        val looper = shadowOf(Looper.getMainLooper())
+        var now = 1000L
+        ReflectionHelpers.setField(model, "savedChatChannel", "123")
+        model.rewindClock = { now }
+        try {
+            model.startLiveChatReplay()
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals(listOf("1"), model.chatMessages.map { it.id })
+
+            model.disconnect()
+            log.add(ChatMessage(id = "2", message = "later", timestamp = 2000))
+            now = 3000
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals("only the notice", listOf<String?>(null), model.chatMessages.map { it.id })
+
+            model.startLiveChatReplay()
+            looper.idleFor(Duration.ofSeconds(1))
+            assertEquals(listOf("1", "2"), model.chatMessages.map { it.id })
+        } finally {
+            ReflectionHelpers.callInstanceMethod<Unit>(model, "onCleared")
+        }
+    }
+
+    private fun model(player: PlayerRepository = mock(), liveDvr: LiveDvr = mock()) = spy(ChatViewModel(RuntimeEnvironment.getApplication(),
+        mock(), mock(), mock(), player, null, Json, liveDvr)).also {
         doNothing().whenever(it).startLiveChat(anyOrNull(), any())
     }
 

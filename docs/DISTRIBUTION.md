@@ -241,20 +241,12 @@ does not add a new anti-feature: Twitch is already covered by `NonFreeNet`, and 
 opt-in, off by default, and gated by an informed-consent dialog naming the exact fields sent
 (account ID, VoD ID, and playback timestamp) to Twitch's private GraphQL endpoints.
 
-F-Droid's reviewers decide the final list. Decision (2026-12-02): submit 1.7.2 with both.
-F-Droid doesn't apply `Tracking` to a feature that is opt-in, off by default and asks for
-informed consent. The switch is opt-in and off, but the consent part is missing: opening the
-proxy settings screen saves the TTV.lol URL (the preference stores its default when it is
-shown), the screen shows a fixed summary instead of the URL (only the field's edit dialog
-shows it), and nothing says what the server receives. So turning the switch on sends the
-viewer's IP address and channel names to TTV.lol without the screen naming it. Xtra's entry
-carries `Tracking` for the same setting.
-
-The cost: the F-Droid client hides apps marked `Tracking` unless the user allows them in its
-Anti-Features settings. To drop it, an app release has to show what the proxy sends before it
-is used, for example by leaving the URL empty by default or by showing the URL and what the
-server sees in the setting's summary. A small fdroiddata merge request can then remove the
-flag, with the change linked.
+F-Droid's reviewers decide the final list. The 1.7.2 submission carries both flags.
+The switch was already off by default in 1.7.2. The switch summary now names the
+prefilled provider and explains what it receives before the viewer enables it.
+Keep `Tracking` in the recipe until F-Droid's reviewers assess the released
+behavior. F-Droid considers informed opt-in and data minimization, and its client
+hides apps marked `Tracking` by default.
 
 ### Metadata
 

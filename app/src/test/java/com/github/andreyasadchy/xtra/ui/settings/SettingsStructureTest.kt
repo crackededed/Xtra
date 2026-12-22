@@ -71,7 +71,7 @@ class SettingsStructureTest {
 
     @Test fun `settings moved off the root live on their section screens`() {
         val moved = mapOf(
-            R.xml.ui_preferences to listOf("ui_language", "ui_draw_behind_cutouts"),
+            R.xml.ui_preferences to listOf("ui_language", "ui_draw_behind_cutouts", "ui_reverse_portrait"),
             R.xml.player_preferences to listOf("player_picture_in_picture", "player_background_audio", "player_background_audio_locked"),
             R.xml.proxy_preferences to listOf("player_stream_proxy", "player_proxy_url"),
             R.xml.spoiler_preferences to listOf("spoiler_shield_manage", "spoiler_shield_hide_titles", "spoiler_shield_hide_thumbnails", "player_spoiler_free_vods"),

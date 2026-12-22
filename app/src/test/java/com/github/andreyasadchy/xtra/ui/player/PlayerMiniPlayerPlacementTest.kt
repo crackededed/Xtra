@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.ui.player
 
 import android.app.Application
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
 import android.os.Looper
@@ -13,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.edit
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.FragmentPlayerBinding
+import com.github.andreyasadchy.xtra.ui.main.miniPlayerBottomClearance
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.prefs
 import org.junit.Assert.assertEquals
@@ -34,6 +36,24 @@ import java.time.Duration
 @Config(application = Application::class, sdk = [28], qualifiers = "land-mdpi")
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlayerMiniPlayerPlacementTest {
+    @Test fun `a downward fling must travel down fast enough without horizontal intent`() {
+        assertTrue(miniPlayerSwipeDown(88f, 120f, 1500f, 2f))
+        assertTrue(!miniPlayerSwipeDown(40f, 120f, 1500f, 2f))
+        assertTrue(!miniPlayerSwipeDown(88f, -1800f, 1500f, 2f))
+        assertTrue(!miniPlayerSwipeDown(-88f, 0f, -1500f, 2f))
+    }
+
+    @Test fun `list clearance matches the bottom overlap and ignores a player moved away`() {
+        val list = Rect(20, 0, 1000, 800)
+        assertEquals(120, miniPlayerBottomClearance(list, Rect(700, 680, 980, 780), 30))
+        assertEquals(120, miniPlayerBottomClearance(list, Rect(40, 680, 320, 780), 30))
+        assertEquals(0, miniPlayerBottomClearance(list, Rect(700, 440, 980, 540), 30))
+        assertEquals(0, miniPlayerBottomClearance(list, Rect(1020, 680, 1300, 780), 30))
+        val portrait = Rect(0, 0, 1080, 1760)
+        assertEquals(0, miniPlayerBottomClearance(portrait, Rect(500, 80, 1040, 1040), 30))
+        assertEquals(0, miniPlayerBottomClearance(portrait, Rect(500, 540, 1040, 1500), 30))
+    }
+
     @Test fun `minimize keeps the measured RTL viewport inside an extra wide window`() {
         for (direction in listOf(View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL)) {
             Harness(direction).use { harness ->

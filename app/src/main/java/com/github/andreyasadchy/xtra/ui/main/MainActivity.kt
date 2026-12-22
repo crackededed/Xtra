@@ -9,9 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -25,6 +27,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewStub
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.OnBackPressedCallback
@@ -94,10 +97,12 @@ import com.github.andreyasadchy.xtra.util.BuildFeatures
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.UpdateUtils
+import com.github.andreyasadchy.xtra.util.applyRestingOrientation
 import com.github.andreyasadchy.xtra.util.applyTheme
 import com.github.andreyasadchy.xtra.util.applyTvFocusOutline
 import com.github.andreyasadchy.xtra.util.isTelevision
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.restingOrientation
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.github.andreyasadchy.xtra.util.update.UpdateHost
 import com.google.android.material.color.MaterialColors
@@ -137,6 +142,25 @@ class MainActivity : AppCompatActivity() {
     }
     var playerFragment: PlayerFragment? = null
         private set
+    private val navigationBounds = Rect()
+    private val miniPlayerBounds = Rect()
+    private val miniPlayerListSpace by lazy { MiniPlayerListSpace(binding.navHostFragment) }
+    private val miniPlayerClearanceListener = ViewTreeObserver.OnPreDrawListener {
+        val player = playerFragment
+        if (player?.hasMiniPlayerPositionTransition() == true) return@OnPreDrawListener true
+        val host = binding.navHostFragment
+        val clearance = if (player?.getSettledMiniPlayerBounds(miniPlayerBounds) == true &&
+            host.getGlobalVisibleRect(navigationBounds)
+        ) {
+            if (!binding.navBarContainer.isVisible) {
+                navigationBounds.bottom -= ViewCompat.getRootWindowInsets(host)
+                    ?.getInsets(WindowInsetsCompat.Type.systemBars())?.bottom ?: 0
+            }
+            miniPlayerBottomClearance(navigationBounds, miniPlayerBounds, (30 * resources.displayMetrics.density).toInt())
+        } else 0
+        miniPlayerListSpace.update(clearance)
+        true
+    }
     private var lastPlaybackNetworkProfile: PlayerQualityNetworkProfile? = null
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -217,6 +241,7 @@ class MainActivity : AppCompatActivity() {
         applyTheme()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.viewTreeObserver.addOnPreDrawListener(miniPlayerClearanceListener)
         castStrip = CastSdk.createStrip(this, binding.castStrip)
         UpdateDialogController(this, viewModel.updater, UpdateHost.MAIN)
         setNavBarColor(resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
@@ -579,6 +604,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyRestingOrientation()
         restorePlayerFragment()
     }
 
@@ -588,6 +614,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        binding.root.viewTreeObserver.removeOnPreDrawListener(miniPlayerClearanceListener)
         val connectivityManager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         connectivityManager.unregisterNetworkCallback(networkCallback)
         unregisterReceiver(pipActionReceiver)
@@ -998,6 +1025,9 @@ class MainActivity : AppCompatActivity() {
                 .commit()
         }
         playerFragment = null
+        if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+            requestedOrientation = restingOrientation()
+        }
         updateCastStrip()
         viewModel.isPlayerOpened = false
         viewModel.onPlayerChanged()

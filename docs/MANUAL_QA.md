@@ -212,6 +212,11 @@ button read "Try again" while the first try was still on its way.
   messages appear, plus a gray quote row above each reply.
 - [ ] Floating chat shows the history the same way.
 
+### Recent chat request ownership
+
+- [ ] On a slow connection, let live chat open and reconnect while loading history. Check simultaneous history requests for the same channel coalesce, and a later deliberate reconnect can still load history. Switch streams during a pending load and check the new chat never shows the old channel's history.
+- [ ] Interrupt a history request by losing the network or backgrounding the app. Check automatic reconnect fetches the interrupted history once. Repeat after history has arrived and check it does not duplicate.
+
 ### Vote in polls and predictions from chat (required, #129)
 
 Needs a channel running a poll or a prediction, and an account signed in with a web
@@ -245,6 +250,10 @@ token. Voting uses the tester's free poll vote and their Channel Points.
 - [ ] TalkBack: each result row is read once (choice, share, your choice or the winner), and
   "Voting…", a vote notice and "You predicted …" are announced.
 - [ ] Results after the poll ends: the winner is marked and no buttons remain.
+
+### Prediction retries after a balance refusal
+
+- [ ] After Twitch fails to confirm a spend, retry the same amount. An insufficient-points or maximum-points response leaves that amount locked and only offers the same retry. A confirmed duplicate shows the spend as placed.
 
 ### 1.7.1 signed release candidate
 
@@ -495,6 +504,15 @@ Required on a physical phone with the default Media3 backend:
 - [ ] Speed/quality, brightness/volume/seek gestures and floating chat still work
   after restoring. Retest on the reporting physical device and tablet.
 
+### Mini-player list clearance
+
+- [ ] Minimize a live stream above Following, Search and Saved. Scroll to the last row and activate it. Restore or close the mini-player and check the bottom space clears.
+- [ ] On a foldable or tablet, rows stay visible beside the mini-player while scrolling. On a channel page, swipe between Videos and Chat: the newest chat message stays above the mini-player.
+- [ ] Move a freely positioned mini-player to the other bottom corner and then toward the top. Check RTL, rotation, foldable/tablet, TV focus and navigation tabs hidden.
+- [ ] With free positioning off, fling the mini-player down to close it. A tap restores and horizontal dismissal still works. Slow or upward drags past touch slop, canceled downward gestures and a second finger joining a downward swipe leave the mini-player in place. With free positioning on, a downward drag still moves the player.
+- [ ] Try scrolling the feed near the mini-player edge. Check that flings starting on the list scroll the feed and that touch near the edge does not dismiss playback accidentally.
+- [ ] Check live and VoD playback, switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures and floating chat.
+
 ### 1.5.1 release candidate
 
 On October 27 the maintainer reported that upgrade, offline cold start and player
@@ -576,6 +594,19 @@ the physical-device checklist below completed.
   PiP from a scrolled-up chat and return to normal message following.
 - [ ] Open/close the player repeatedly and check retained fragments with a heap
   dump; static observer tests do not measure retained heap on actual hardware.
+
+### Stream proxy disclosure
+
+- [ ] In both builds, open Settings → Proxy with a fresh profile. Use custom proxy starts off, and the summary names the TTV.lol preset, the IP address and the channel login before enabling it.
+- [ ] With Material 3 on and off, open the URL editor and check the playlist requirement appears above the editable value. Change the URL and confirm it is preserved. A blank URL plays directly from Twitch.
+- [ ] On a phone and TV, check the full summary is readable at enlarged font sizes while the switch is off.
+
+### HTTP media-playlist proxy during ads
+
+- [ ] With an explicitly configured controlled HTTP proxy, disable the separate custom playlist URL switch. Check direct media-playlist requests before an ad, proxy requests across several refreshes during a detected ad and direct requests when it ends. Try Auto and a selected quality, change quality during the break and check a second ad after switching channels.
+- [ ] Repeat with an unavailable proxy, across stream switches and when entering PiP/background during an ad. Wait for any old probe to end and confirm it does not change the new stream's routing. Check direct playback without a configured connection proxy.
+- [ ] Use a proxy that returns an HTTP error and check playback retries directly once. Pause before recovery and check playback stays paused. Use a passthrough proxy with Hide during ads enabled and check the app suppresses the ad and restores audio/video when the break ends.
+- [ ] Check both builds and the default and legacy ExoPlayer backends, plus live/VoD, switching, minimize/restore, close/reopen, controls, gestures and floating chat.
 
 ### TV device-code sign-in (required)
 
@@ -804,6 +835,12 @@ behavior remain unverified; emulator results are recorded separately in
   PiP/background and chat controls. No focus reaches covered browse content.
 - [ ] Phone/tablet gestures and floating-chat interaction remain regression areas.
 
+### Following channel pins
+
+- [ ] In Following → Channels, pin two channels, including one on a later page. They move to the top in pin order. Keep scrolling to check there are no duplicates and the rest of the list respects the selected sort.
+- [ ] Restart the app and check the pins still open the right channels. Test signed-out and signed-in separately, and check a different account starts with its own pins. An explicitly pinned channel remains a local shortcut until unpinned.
+- [ ] Pull to refresh and change sort with pins present. Unpin a channel and check it returns to the ordinary sorted list when followed. On TV, use D-pad Right to focus the pin, Center to toggle and Left to return to the row. Check the mirrored path in RTL, the accessible labels and large text on a compact phone.
+
 ### Following view cleanup
 
 - [ ] Open available Following tabs, leave and return repeatedly, then rotate or
@@ -854,6 +891,12 @@ and the local rewind buffer on at 1 GB.
   "Player · Live".
 - [ ] Two-pane window: the Spoilers row is marked while its screen is open, including
   when opened from search.
+
+### Local chat filters
+
+- [ ] In Settings → Chat → Messages, enter a username and a word or phrase. Open a live channel and a VoD with replay chat. Matching usernames and words are hidden in incoming and loaded messages, including quoted reply headers. Polls, predictions and server notices remain available.
+- [ ] Check exact usernames, whole words, case differences and commas. Clear both filters and reopen chat to restore normal display. Settings and matching behavior remain local to the app.
+- [ ] A deleted message matching a filter shows a generic deletion notice. A subscription notice whose attached chat message matches keeps the announcement and hides the attached body. Check phrase matching on API 23 and locale-aware display in RTL.
 
 ### Swipe to show or hide chat
 
@@ -928,6 +971,15 @@ Turn on Player settings → Gestures → Extended zoom.
 - [ ] With the setting off, pinching past Fill only resists and settles back,
   as before. A 16:10 tablet with the setting on: Fit and Fill still snap, and
   magnifying past Fill works.
+
+### Reverse portrait
+
+- [ ] By default, turning the phone upside down does not turn the app over; other rotation behaves as in 1.8.2.
+- [ ] Turn on Settings → UI → Allow upside-down portrait: Settings follows at once and the main screen on return. Turn it off again and check both go back.
+- [ ] With the option and auto-rotate enabled on a phone that supports reverse portrait, turn it 180 degrees on Following, Settings, sign-in and the player. Check views, touch coordinates and window insets.
+- [ ] With rotation locked, check normal portrait remains fixed. Enter fullscreen and minimize, restore immediately, and open another stream during the minimize animation. Verify nothing overrides the visible player's orientation.
+- [ ] Enter PiP within 500 ms of landscape minimize, then expand. Repeat after the 500 ms window and check the returned player and browse layout with auto-rotate on and off.
+- [ ] Check live and VoD, stream switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures, floating chat, and Android TV landscape.
 
 ### Half-folded layout
 
@@ -1076,7 +1128,16 @@ live and replay on the default player at both a high and low quality.
 - [ ] Quality: change it during live, then rewind across the change. Pictures continue
   with no error. The replay's quality menu shows a sensible label or stays hidden.
 - [ ] Replay controls: Download and Bookmark are hidden, Create clip isn't offered, the
-  position isn't saved, and speed controls work. Chat stays live.
+  position isn't saved, and speed controls work.
+- [ ] Chat in a local replay: on a stream that shows its chat in the picture, rewind 1 and 3
+  minutes and compare. Seek both ways, pause for a minute, play at 2x and change the
+  quality; chat follows each time without repeats. Go live shows live chat again.
+- [ ] While rewound, send a message: it shows at once and only once. Polls and predictions
+  still open. A message deleted, or a viewer timed out, before its moment never appears.
+- [ ] Repeat in a very fast chat for 10 minutes, after losing the network for 30 seconds,
+  after minimize/restore and PiP, with floating chat, and after switching to another channel.
+- [ ] Minimize the player, open another channel's Chat tab for a minute, return and rewind: the
+  first channel's chat is complete. While rewound, Disconnect stops chat and Reconnect continues it.
 - [ ] Rewind then Go live repeatedly: it keeps the buffer. Stream switching replaces it.
   Close the player: `cache/live-dvr` empties within about 30 seconds. VoD or clip: at once.
 - [ ] Minimize, restore, PiP, background and rotate during replay and at its end. A replay
@@ -1245,6 +1306,12 @@ Launcher entry `ui/main/LaunchActivity.kt`
 - [ ] A Spoiler Shield title: the first tap reveals it, the second opens it.
 - [ ] Android TV: the title can be reached with the D-pad on live, VoD and clips; OK opens
   the whole title and Back closes it.
+
+### VoD chapter shortcut
+
+- [ ] With Chapters enabled in player buttons, open a VoD that changed categories. In portrait and landscape, Chapters opens the existing chapter sheet and selecting a row seeks. Check Android TV focus, compact and wide phone layouts, and 200% text.
+- [ ] A VoD with no chapters leaves the action hidden. Disable the player button and enable Chapters in More; the action is reachable there.
+- [ ] Spoiler-free mode hides chapter times and durations as before. Check live and VoD, switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures and floating chat.
 
 ### VoD seek previews (performance stack)
 
@@ -1418,6 +1485,13 @@ bright and dark video. Repeat the core rows with an RTL language.
   stream: it replaces the receiver media without a second player.
 - [ ] Repeat local speed/quality, gestures, floating chat and system PiP. Cast is
   currently supported only by the default Media3 session backend.
+
+### Receiver stop after leaving ThystTV
+
+- [ ] On a physical Cast receiver, enable Keep casting after exit. Start a live channel, leave ThystTV and confirm the receiver keeps playing. End casting from the receiver and again from Android Cast controls in separate runs. The phone stays silent and no local item is left in the media notification.
+- [ ] Repeat leaving via the app's exit and by removing the task. Reopen ThystTV and open a different stream while still casting; with its player open, ending the receiver session follows the ordinary phone handoff. Check the existing Stop casting actions.
+- [ ] With Keep casting after exit enabled, leave while a replacement source is starting on the receiver, then end the receiver session. Check the phone stays silent. Repeat through sign-out while casting and check the receiver can still be stopped.
+- [ ] Check live and VoD, switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures and floating chat. Confirm foss local playback behaves as before.
 
 ## Evidence
 

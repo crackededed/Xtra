@@ -33,8 +33,15 @@ against stale or paused players. Exhaustion is a separate state, not a blanket
 handled-error flag; later 404/auth failures stay visible. Feedback promises a
 retry only while one is actually scheduled. Debug-only recovery traces contain
 timing/state/error/offset values and exclude URLs, headers and account metadata.
-Exhaustion asks the viewer to retry or reopen. The optional legacy backend and
-ordinary foreground VoD recovery are unchanged.
+Exhaustion asks the viewer to retry or reopen.
+
+An explicitly configured HTTP media-playlist proxy routes requests to matching
+Twitch media hosts during a detected live ad break. The player checks the active
+playlist directly until the break clears or the polling window ends. If a
+playback error interrupts proxying, the player switches back to direct routing
+for the current source before recovery. If Hide during ads is enabled and an
+ad remains visible to the player, it hides and mutes playback until an ad-free
+playlist arrives.
 
 Background VoD/clip playback (the app is stopped and the service keeps playing)
 re-prepares only after the same transient errors, at most five times at
@@ -112,6 +119,14 @@ and uses the normal default factory. This also covers local playback with Cast o
   before 1.7.1 every stall brought them up and stepped the floating chat aside.
 
 ## Mini-player geometry
+
+When a settled mini-player occupies a bottom corner, MainActivity adds the
+overlap to the end of the visible list (`MiniPlayerListSpace`), so the last item
+remains reachable while rows still scroll past beside the player. A page without
+such a list, like a channel's chat, ends above the mini-player instead.
+The reserve stays steady during a drag or snap and clears when the overlay
+moves away from the bottom, closes, or returns to full size. With free
+positioning disabled, a deliberate downward fling dismisses the mini-player.
 
 The mini-player uses a 16:9 viewport in portrait and landscape, independently of
 the window's aspect ratio. Its base rectangle fits inside the sliding container
@@ -774,6 +789,21 @@ default Media3 backend. On the others the buffer stays empty and only recordings
 - The replay playlist has no PROGRAM-DATE-TIME, which would switch on Exo's live speed
   control, and its target duration is at least 6 seconds.
 
+Chat follows the replay. While the setting is on, `ChatViewModel` also puts every live message
+in `LiveChatLog`, which `LiveDvr` keeps for the channel next to its video, with at most
+15,000 messages and nothing more than a minute older than the oldest video. During a local
+replay the live chat connection stays open, so sending, polls and predictions work, but
+received messages only go to the log. `LiveChatReplay` asks four times a second when the
+moment on screen was broadcast and shows the messages up to it. That one question covers
+pause, speed and seeking. `DvrTimeline` answers it from each segment's own
+PROGRAM-DATE-TIME, because gaps make a single offset wrong. Recent chat loaded on a new
+connection fills the short gap of the handoff, and each time chat reconnects the missed
+messages are fetched into the log (with Recent chat on; the history service returns at most 800).
+Only the player's chat saves, not the Chat tab of a channel page. The viewer's own new messages show at once.
+Messages a moderator deletes, and those of timed-out or banned viewers, leave the log even
+when their notices are hidden. If the video has no broadcast times, chat stays live and a
+toast says so.
+
 `LiveDvr` owns one session per channel and outlives player fragments, because a rewind
 and Go live each replace the fragment and source: closing a source starts a 30-second
 grace period that the matching next start cancels. Anything else deletes the session.
@@ -783,8 +813,9 @@ falls below 150% of its low-storage threshold (at most 750 MB), which an emulato
 in practice, so capture evicts and stops below 1 GB free. If the cache is cleared anyway,
 the buffer starts over; a replay in progress fails its next read and returns to live.
 
-Known limits: ads are saved as they played; replay chat stays live; pausing or chat-only
-leaves a gap; the rewind distance is measured from the newest saved segment, a few seconds
+Known limits: ads are saved as they played; pausing or chat-only leaves a
+gap; chat missed while disconnected or in the background has a gap beyond the recent chat
+the service returns, or a full gap with Recent chat off, unless Keep chat open is on; the rewind distance is measured from the newest saved segment, a few seconds
 ahead of the viewer's position; a process death ends the replay and returns to live; a
 replay that falls back to live while offline starts a new buffer if the player stays blank
 past the 30-second grace period, since nothing starts until the network returns; changing
@@ -990,10 +1021,10 @@ fragment manager restored after the activity was recreated. The strip takes the
 navigation bar's side insets and, when every tab is hidden, the system bars' bottom
 inset; like the navigation bar, it stays behind the keyboard.
 
-Known gap, older than the strip: with no player open, a session ended elsewhere
-(stopped on the TV, or from the system's Cast controls or another app) still hands
-the stream to the phone, which plays it with no screen; the notification is the
-only control then.
+When the phone app leaves a receiver playing with Keep casting after exit, its
+source is retained for the receiver only. Ending that session from the TV or
+system Cast controls clears the retained source instead of starting local media.
+Opening a new source in the app restores the ordinary phone handoff behavior.
 
 Both route transfers and already-remote source switches apply the same URL
 eligibility policy. Local-only URLs are rejected before retained source/factory

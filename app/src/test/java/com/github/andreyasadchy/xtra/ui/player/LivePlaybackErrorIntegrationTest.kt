@@ -55,6 +55,24 @@ class LivePlaybackErrorIntegrationTest {
         assertEquals(h.context.getString(R.string.proxy_error), ShadowToast.getTextOfLatestToast())
     }
 
+    @Test fun `a media playlist proxy failure retries the same source directly once`() = Harness(false).use { h ->
+        whenever(h.model.usingProxy).thenReturn(true, false)
+        h.error = h.http(403)
+        h.recovery.onPlayerError(h.error!!)
+        h.render()
+        h.render()
+
+        verify(h.model).usingProxy = false
+        assertTrue(ReflectionHelpers.getField<Boolean>(h.fragment, "adProxyFailed"))
+        val command = argumentCaptor<SessionCommand>()
+        verify(h.controller, times(3)).sendCustomCommand(command.capture(), eq(Bundle.EMPTY))
+        val proxyToggle = command.allValues.single { it.customAction == PlaybackService.TOGGLE_PROXY }
+        assertTrue(proxyToggle.customExtras.containsKey(PlaybackService.USING_PROXY))
+        assertFalse(proxyToggle.customExtras.getBoolean(PlaybackService.USING_PROXY))
+        verify(h.controller).prepare()
+        verify(h.fragment, never()).restartPlayer()
+    }
+
     @Test fun `a stream ending after exhaustion still reaches the ended UI`() = Harness(false).use { h ->
         h.error = PlaybackException("network", IOException(), PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
         for (delay in listOf(1000L, 2500L, 5000L)) {

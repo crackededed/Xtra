@@ -113,7 +113,6 @@ class PlayerViewModel @Inject constructor(
     var useCustomProxy = false
     var playingAds = false
     var usingProxy = false
-    var stopProxy = false
 
     val videoResult = MutableStateFlow<String?>(null)
     private var videoResultJob: Job? = null

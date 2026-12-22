@@ -179,6 +179,11 @@
     <string name="chat_join">Connected to %s</string>
     <string name="copy_clip">Copy to clipboard</string>
     <string name="chat_clear">Chat has been cleared by a moderator.</string>
+    <string name="chat_clearmsg_hidden" tools:ignore="MissingTranslation">A chat message was deleted.</string>
+    <string name="chat_filter_users" tools:ignore="MissingTranslation">Hide chat from users</string>
+    <string name="chat_filter_users_summary" tools:ignore="MissingTranslation">Enter usernames separated by commas. Applies to new and reloaded messages.</string>
+    <string name="chat_filter_phrases" tools:ignore="MissingTranslation">Hide chat by word or phrase</string>
+    <string name="chat_filter_phrases_summary" tools:ignore="MissingTranslation">Enter words or phrases separated by commas. Applies to new and reloaded messages.</string>
     <string name="chat_timeout">%1$s has been timed out for %2$s.</string>
     <string name="chat_timeout_invalid_duration" tools:ignore="MissingTranslation">Invalid timeout duration. Use seconds, or a number followed by s, m, h, d or w, up to 2 weeks.</string>
     <string name="chat_ban">%s has been permanently banned.</string>
@@ -537,9 +542,12 @@
     <string name="playback_speeds">Playback speeds</string>
     <string name="use_custom_proxy">Use custom proxy</string>
     <string name="use_custom_proxy_desc">Requires a URL that returns a playlist</string>
+    <string name="stream_proxy_disclosure" tools:ignore="MissingTranslation">When you use a playlist proxy (TTV.lol by default), the provider receives your IP address and, when the URL includes $channel, the channel login.</string>
     <string name="stream_headers">Stream request headers</string>
     <string name="stream_headers_desc">Uses JSON format</string>
     <string name="follow">Follow</string>
+    <string name="following_pin_channel" tools:ignore="MissingTranslation">Pin %1$s in Following</string>
+    <string name="following_unpin_channel" tools:ignore="MissingTranslation">Unpin %1$s from Following</string>
     <string name="unfollow">Unfollow</string>
     <string name="search_user">Get user by ID/login</string>
     <string name="dynamic_dark">Dynamic dark</string>
@@ -590,6 +598,8 @@
     <string name="download_end_wait">Wait time after stream</string>
     <string name="download_end_wait_summary">Minutes to wait for another stream to start after the previous one has ended</string>
     <string name="draw_behind_cutouts">Draw behind display cutouts</string>
+    <string name="reverse_portrait" tools:ignore="MissingTranslation">Allow upside-down portrait</string>
+    <string name="reverse_portrait_summary" tools:ignore="MissingTranslation">Rotate the app when the phone is turned upside down and auto-rotate is on</string>
     <string name="text_size">Text size</string>
     <string name="backup_settings">Backup settings and data</string>
     <string name="restore_settings">Restore settings and data</string>

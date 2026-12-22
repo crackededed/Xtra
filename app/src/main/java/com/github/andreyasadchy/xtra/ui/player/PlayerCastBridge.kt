@@ -23,6 +23,7 @@ internal class PlayerCastBridge(
     private val createLocal: () -> ExoPlayer,
     private val sourceFactoryChanged: (MediaSource.Factory?) -> Unit = {},
     private val endCurrentSession: () -> Unit = CastSdk::endCurrentSession,
+    private val receiverOnlyEnded: () -> Unit = {},
     private val createCast: (ExoPlayer, CastTransfer) -> Player = { local, transfer ->
         CastSdk.createPlayer(context, local, transfer)
     },
@@ -89,6 +90,7 @@ internal class PlayerCastBridge(
         return CastPlaybackHandoff(local, sourceFactoryChanged,
             receiverUnavailable = { returnToLocal(handoffGeneration, R.string.cast_receiver_unavailable) },
             loadReceiver = receiverLoad,
+            receiverOnlyEnded = receiverOnlyEnded,
             main = { handler.post(it) })
     }
 

@@ -3,6 +3,7 @@ package com.github.andreyasadchy.xtra.ui.following.channels
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.paging.PagingDataAdapter
@@ -16,6 +17,7 @@ import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.FragmentFollowedChannelsListItemBinding
+import com.github.andreyasadchy.xtra.model.ui.FollowedChannelRow
 import com.github.andreyasadchy.xtra.model.ui.User
 import com.github.andreyasadchy.xtra.ui.channel.ChannelPagerFragmentDirections
 import com.github.andreyasadchy.xtra.util.C
@@ -24,12 +26,14 @@ import com.github.andreyasadchy.xtra.util.prefs
 
 class FollowedChannelsAdapter(
     private val fragment: Fragment,
-) : PagingDataAdapter<User, FollowedChannelsAdapter.PagingViewHolder>(
-    object : DiffUtil.ItemCallback<User>() {
-        override fun areItemsTheSame(oldItem: User, newItem: User): Boolean =
-            oldItem.id == newItem.id
+    private val setPinned: (User, Boolean) -> Unit,
+) : PagingDataAdapter<FollowedChannelRow, FollowedChannelsAdapter.PagingViewHolder>(
+    object : DiffUtil.ItemCallback<FollowedChannelRow>() {
+        override fun areItemsTheSame(oldItem: FollowedChannelRow, newItem: FollowedChannelRow): Boolean =
+            oldItem.channel.id == newItem.channel.id
 
-        override fun areContentsTheSame(oldItem: User, newItem: User): Boolean = true
+        override fun areContentsTheSame(oldItem: FollowedChannelRow, newItem: FollowedChannelRow): Boolean =
+            oldItem == newItem
     }) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PagingViewHolder {
@@ -45,10 +49,26 @@ class FollowedChannelsAdapter(
         private val binding: FragmentFollowedChannelsListItemBinding,
         private val fragment: Fragment,
     ) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(item: User?) {
+        fun bind(row: FollowedChannelRow?) {
             with(binding) {
-                if (item != null) {
+                pinChannel.isVisible = row?.channel?.id != null
+                pinChannel.setOnClickListener(null)
+                if (row != null) {
+                    val item = row.channel
                     val context = fragment.requireContext()
+                    val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                    root.nextFocusRightId = if (rtl) View.NO_ID else R.id.pinChannel
+                    root.nextFocusLeftId = if (rtl) R.id.pinChannel else View.NO_ID
+                    pinChannel.nextFocusRightId = if (rtl) R.id.followedChannelCard else View.NO_ID
+                    pinChannel.nextFocusLeftId = if (rtl) View.NO_ID else R.id.followedChannelCard
+                    pinChannel.isSelected = row.pinned
+                    pinChannel.alpha = if (row.pinned) 1f else 0.6f
+                    val name = item.name ?: item.login ?: item.id.orEmpty()
+                    pinChannel.contentDescription = context.getString(
+                        if (row.pinned) R.string.following_unpin_channel else R.string.following_pin_channel,
+                        name,
+                    )
+                    pinChannel.setOnClickListener { setPinned(item, !row.pinned) }
                     root.setOnClickListener {
                         fragment.findNavController().navigate(
                             ChannelPagerFragmentDirections.actionGlobalChannelPagerFragment(

@@ -122,6 +122,7 @@ import com.github.andreyasadchy.xtra.util.isKeyboardShown
 import com.github.andreyasadchy.xtra.util.isTelevision
 import com.github.andreyasadchy.xtra.util.applyTvFocusOutline
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.restingOrientation
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
@@ -340,6 +341,43 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     open fun startStream(url: String?) {}
+
+    private var adProxyCheck: Job? = null
+    protected var adProxyFailed = false
+        private set
+
+    protected fun watchDirectPlaylist(
+        playlistUrl: () -> String,
+        ownsSource: () -> Boolean,
+        stopProxy: () -> Unit,
+    ) {
+        adProxyCheck?.cancel()
+        val networkLibrary = requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp")
+        adProxyCheck = viewLifecycleOwner.lifecycleScope.launch {
+            for (attempt in 0 until 10) {
+                delay(10_000)
+                if (!ownsSource() || !viewModel.usingProxy) return@launch
+                if (!viewModel.checkPlaylist(networkLibrary, playlistUrl())) break
+            }
+            ensureActive()
+            if (ownsSource() && viewModel.usingProxy) {
+                viewModel.usingProxy = false
+                stopProxy()
+            }
+        }
+    }
+
+    protected fun stopAdProxyCheck(failed: Boolean) {
+        adProxyCheck?.cancel()
+        adProxyCheck = null
+        viewModel.usingProxy = false
+        adProxyFailed = failed
+    }
+
+    protected fun resetAdProxyState() {
+        stopAdProxyCheck(failed = false)
+        viewModel.playingAds = false
+    }
     open fun startVideo(url: String?, playbackPosition: Long?, multivariantPlaylist: Boolean) {}
     open fun startClip(url: String?) {}
     open fun startOfflineVideo(url: String?, position: Long) {}
@@ -832,6 +870,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     /** Playing the viewer's own saved video, which exists only for this playback session. */
     internal fun isLocalReplay(): Boolean = arguments?.getBoolean(LiveRewind.LOCAL) == true
+
+    /** When the moment on screen was broadcast, once the replay is what the player shows. */
+    internal fun getLocalReplayBroadcastTime(): Long? {
+        if (!isLocalReplay() || !viewModel.started || viewModel.liveRewindPending) return null
+        return getCurrentPosition()?.let(liveDvr::replayBroadcastTimeMs)
+    }
 
     /** Its video is on disk, so starting one can't wait for a connection. */
     override val initializeWhileOffline: Boolean get() = isLocalReplay()
@@ -1410,6 +1454,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         controllerTapDetector?.onTouchEvent(event)
                     }
                 } else {
+                    miniPlayerPositionMoving = true
+                    miniDragStartScreenY = event.rawY
+                    singlePointerMiniDrag = event.actionMasked == MotionEvent.ACTION_DOWN
                     velocityTracker?.clear()
                     if (velocityTracker == null) {
                         velocityTracker = VelocityTracker.obtain()
@@ -1420,7 +1467,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             event.eventTime,
                             event.action,
                             slidingLayout.translationX,
-                            slidingLayout.translationY,
+                            event.rawY,
                             event.metaState
                         )
                     )
@@ -1479,9 +1526,21 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 } else {
                     velocityTracker?.computeCurrentVelocity(1000)
                     val xVelocity = velocityTracker?.xVelocity ?: 0f
+                    val yVelocity = velocityTracker?.yVelocity ?: 0f
                     velocityTracker?.recycle()
                     velocityTracker = null
                     when {
+                        event.actionMasked == MotionEvent.ACTION_UP && singlePointerMiniDrag && !moveFreely &&
+                            miniPlayerSwipeDown(
+                                event.rawY - miniDragStartScreenY, xVelocity, yVelocity, resources.displayMetrics.density,
+                            ) -> {
+                            isAnimating = true
+                            slidingLayout.animate()
+                                .translationY(slidingLayout.translationY + playerLayout.height * slidingLayout.scaleY)
+                                .setDuration(250L)
+                                .start()
+                            (activity as? MainActivity)?.closePlayer(this@PlayerFragment)
+                        }
                         xVelocity > 1500 -> {
                             isAnimating = true
                             slidingLayout.animate().apply {
@@ -1501,7 +1560,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             (activity as? MainActivity)?.closePlayer(this@PlayerFragment)
                         }
                         else -> {
-                            if (isTap && (event.eventTime - tapEventTime) < longPressTimeout) {
+                            if (event.actionMasked == MotionEvent.ACTION_UP && singlePointerMiniDrag && isTap &&
+                                (event.rawY - miniDragStartScreenY) in touchSlopRange &&
+                                (event.eventTime - tapEventTime) < longPressTimeout
+                            ) {
                                 maximize()
                             } else {
                                 settleMinimizedPlayerPosition(moveFreely)
@@ -1531,6 +1593,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             downAction(event)
                         }
                         MotionEvent.ACTION_POINTER_DOWN -> {
+                            singlePointerMiniDrag = false
                             if (!isPortrait && isMaximized && gesturesEnabled && gestureArbiter.onPointerAdded(event.pointerCount)) {
                                 pinchPointerId1 = event.getPointerId(0)
                                 pinchPointerId2 = event.getPointerId(1)
@@ -1620,11 +1683,16 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                                 event.eventTime,
                                                 event.action,
                                                 slidingLayout.translationX,
-                                                slidingLayout.translationY,
+                                                event.rawY,
                                                 event.metaState
                                             )
                                         )
-                                        if (isTap && ((startTranslationX - slidingLayout.translationX) !in touchSlopRange || (startTranslationY - slidingLayout.translationY) !in touchSlopRange)) {
+                                        val movedVertically = singlePointerMiniDrag &&
+                                            (event.rawY - miniDragStartScreenY) !in touchSlopRange
+                                        if (movedVertically ||
+                                            (startTranslationX - slidingLayout.translationX) !in touchSlopRange ||
+                                            (startTranslationY - slidingLayout.translationY) !in touchSlopRange
+                                        ) {
                                             isTap = false
                                         }
                                     }
@@ -2267,6 +2335,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 chatFragment = currentChatFragment
             } else {
                 val fragment = createChatFragment()
+                if (isLocalReplay() && fragment?.followsRewind() == false && !requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)) {
+                    Toast.makeText(requireContext(), R.string.live_dvr_chat_stays_live, Toast.LENGTH_LONG).show()
+                }
                 if (fragment != null) {
                     childFragmentManager.beginTransaction().replace(R.id.chatFragmentContainer, fragment).commit()
                 }
@@ -2423,7 +2494,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         fullscreen.setImageResource(R.drawable.baseline_fullscreen_exit_black_24)
                         fullscreen.setOnClickListener {
                             requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                            requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            requireActivity().requestedOrientation = requireContext().restingOrientation()
                         }
                     }
                     if (requireContext().prefs().getBoolean(C.PLAYER_CHATTOGGLE, true) && !requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)) {
@@ -3931,8 +4002,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         newX?.let { translationX(it) }
                         newY?.let { translationY(it) }
                         setDuration(250L)
+                        withEndAction { miniPlayerPositionMoving = false }
                         start()
                     }
+                } else {
+                    miniPlayerPositionMoving = false
                 }
             } else {
                 val windowInsets = ViewCompat.getRootWindowInsets(requireView())
@@ -3947,6 +4021,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     translationX(0f - scaledXDiff - (playerLayout.left * slidingLayout.scaleX) + newX)
                     translationY(0f - scaledYDiff - (playerLayout.top * slidingLayout.scaleY) + newY)
                     setDuration(250L)
+                    withEndAction { miniPlayerPositionMoving = false }
                     start()
                 }
             }
@@ -3962,6 +4037,20 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     fun getIsPortrait() = isPortrait
+
+    private var miniPlayerPositionMoving = false
+    private var miniDragStartScreenY = 0f
+    private var singlePointerMiniDrag = false
+
+    internal fun hasMiniPlayerPositionTransition(): Boolean =
+        _binding != null && !isMaximized && miniPlayerPositionMoving
+
+    internal fun getSettledMiniPlayerBounds(out: Rect): Boolean {
+        val player = _binding ?: return false
+        return !isMaximized && !isAnimating && !miniPlayerPositionMoving &&
+            kotlin.math.abs(player.slidingLayout.scaleY - getScaleValues().second) < 0.01f &&
+            player.playerLayout.getGlobalVisibleRect(out)
+    }
 
     fun reloadEmotes() = chatFragment?.reloadEmotes()
 
@@ -4777,6 +4866,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         titleDialog?.dismiss()
         with(binding) {
             isMaximized = false
+            miniPlayerPositionMoving = false
             // Restore original brightness when minimizing
             restoreBrightness()
             hidePlayerPopup(restoreFocus = false, animate = false)
@@ -4842,7 +4932,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 val activity = requireActivity()
                 activity.lifecycleScope.launch {
                     delay(500L)
-                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    val shown = (activity as? MainActivity)?.playerFragment
+                    if (shown == null || shown === this@PlayerFragment && !isMaximized) {
+                        activity.requestedOrientation = activity.restingOrientation()
+                    }
                 }
             }
         }
@@ -4851,6 +4944,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     fun maximize() {
         with(binding) {
             isMaximized = true
+            miniPlayerPositionMoving = false
             if (viewModel.liveRewindFailed && handleLiveRewindFailure()) return
             showDroppedLiveRewindNotice()
             showClipResult()
@@ -5353,12 +5447,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 requireArguments().getString(KEY_CHANNEL_NAME),
                 requireArguments().getString(KEY_STREAM_ID)
             )
-            // A local replay has no recorded chat to follow, so the channel's chat stays live.
+            // A local replay shows the chat saved with its video. Without broadcast times chat stays live.
             VIDEO -> if (isLocalReplay()) ChatFragment.newInstance(
                 requireArguments().getString(KEY_CHANNEL_ID),
                 requireArguments().getString(KEY_CHANNEL_LOGIN),
                 requireArguments().getString(KEY_CHANNEL_NAME),
-                liveRewindOrigin()?.id
+                liveRewindOrigin()?.id,
+                followsRewind = liveDvr.replayHasBroadcastTimes()
             ) else ChatFragment.newInstance(
                 requireArguments().getString(KEY_CHANNEL_ID),
                 requireArguments().getString(KEY_CHANNEL_LOGIN),

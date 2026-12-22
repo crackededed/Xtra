@@ -807,6 +807,51 @@ class LiveDvrTest {
         dvr.cancelReplay()
     }
 
+    @Test fun `a replay position maps to when that video was broadcast, across a gap`() = runTest {
+        val dvr = dvr()
+        dvr.watch("a", segment(1), segment(2), segment(10))
+        assertFalse("no replay yet", dvr.replayHasBroadcastTimes())
+        dvr.prepareReplay("a", null)
+        assertTrue(dvr.replayHasBroadcastTimes())
+        assertEquals(start + 2_000, dvr.replayBroadcastTimeMs(0))
+        assertEquals(start + 5_500, dvr.replayBroadcastTimeMs(3_500))
+        assertEquals("the gap is skipped", start + 20_000, dvr.replayBroadcastTimeMs(4_000))
+        assertEquals("past the end", start + 23_000, dvr.replayBroadcastTimeMs(7_000))
+    }
+
+    @Test fun `video without dates has no broadcast time`() = runTest {
+        val dvr = dvr()
+        dvr.watch("a", segment(1, dated = false), segment(2, dated = false))
+        dvr.prepareReplay("a", null)
+        assertFalse(dvr.replayHasBroadcastTimes())
+        assertNull(dvr.replayBroadcastTimeMs(1_000))
+    }
+
+    @Test fun `saved chat goes with its channel's video`() {
+        val dvr = dvr()
+        val early = dvr.openChatLog("a")
+        val buffer = dvr.watch("a", segment(1))
+        assertTrue("connected before the player started", early === dvr.openChatLog("a"))
+        dvr.beginLive("a", true, megabytes, Upstream())
+        assertTrue("kept for a rewind and Go live", early === dvr.openChatLog("a"))
+        assertEquals(start + 2_000, buffer.oldestBroadcastTimeMs())
+
+        val next = dvr.openChatLog("b")
+        dvr.beginLive("b", true, megabytes, Upstream())
+        assertTrue("the next channel's chat connected first", next === dvr.openChatLog("b"))
+        dvr.otherSourceStarted()
+        assertFalse(next === dvr.openChatLog("b"))
+    }
+
+    @Test fun `a late message of the previous channel leaves the new channel's saved chat alone`() {
+        val dvr = dvr()
+        val a = dvr.openChatLog("a")
+        assertTrue(a === dvr.chatLog("a"))
+        val b = dvr.openChatLog("b")
+        assertNull(dvr.chatLog("a"))
+        assertTrue(b === dvr.chatLog("b"))
+    }
+
     @Test fun `nothing saved means no replay and no pin left behind`() = runTest {
         val dvr = dvr()
         val buffer = dvr.beginLive("a", true, 150, Upstream())!!
