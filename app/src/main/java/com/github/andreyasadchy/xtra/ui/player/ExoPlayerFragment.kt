@@ -647,6 +647,8 @@ class ExoPlayerFragment : PlayerFragment() {
 
     override fun getDuration() = player?.duration ?: 0L
 
+    override fun isRecordingGrowing() = player?.isCurrentMediaItemDynamic ?: super.isRecordingGrowing()
+
     override fun getCurrentSpeed() = player?.playbackParameters?.speed
 
     override fun getCurrentVolume() = player?.volume

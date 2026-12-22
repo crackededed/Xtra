@@ -756,7 +756,8 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         videoId = videoId,
                         startTime = startTime,
                         getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
-                        getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
+                        getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed,
+                        isRecordingGrowing = (parentFragment as PlayerFragment)::isRecordingGrowing
                     )
                 }
             }
@@ -833,7 +834,8 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                 videoId = args.getString(KEY_VIDEO_ID),
                 startTime = args.getInt(KEY_START_TIME),
                 getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
-                getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
+                getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed,
+                isRecordingGrowing = (parentFragment as PlayerFragment)::isRecordingGrowing
             )
         }
     }
@@ -1337,7 +1339,8 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                     videoId = args.getString(KEY_VIDEO_ID),
                     startTime = args.getInt(KEY_START_TIME),
                     getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
-                    getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
+                    getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed,
+                    isRecordingGrowing = (parentFragment as PlayerFragment)::isRecordingGrowing
                 )
             }
         }

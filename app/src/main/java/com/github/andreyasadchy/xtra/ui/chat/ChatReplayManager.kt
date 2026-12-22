@@ -5,12 +5,14 @@ import com.github.andreyasadchy.xtra.model.chat.ChatMessage
 import com.github.andreyasadchy.xtra.model.chat.TwitchEmote
 import com.github.andreyasadchy.xtra.model.chat.VideoChatMessage
 import com.github.andreyasadchy.xtra.repository.GraphQLRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.math.max
 
@@ -26,6 +28,9 @@ class ChatReplayManager(
     private val getCurrentSpeed: () -> Float?,
     private val coroutineScope: CoroutineScope,
     private val listener: Listener,
+    /** Whether the recording is still being written, so its last page of chat isn't final. */
+    private val isRecordingGrowing: () -> Boolean = { false },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private var cursor: String? = null
     private val list = mutableListOf<VideoChatMessage>()
@@ -35,6 +40,8 @@ class ChatReplayManager(
     private var messageJob: Job? = null
     private var lastCheckedPosition = 0L
     private var playbackSpeed: Float? = null
+    private var lastOffsetSeconds: Int? = null
+    private val recentIds = LinkedHashSet<String>()
     var isActive = true
 
     fun start() {
@@ -57,133 +64,192 @@ class ChatReplayManager(
         isActive = false
     }
 
+    /**
+     * Loads the page at [position], or the one after [cursor]. A failed request is tried again
+     * for as long as the replay runs, because nothing else would ask for that page.
+     */
     private fun load(position: Long? = null) {
         isLoading = true
-        loadJob = coroutineScope.launch(Dispatchers.IO) {
-            try {
-                val response = if (position != null) {
-                    graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, offset = position.div(1000).toInt())
-                } else {
-                    graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, cursor = cursor)
+        loadJob = coroutineScope.launch {
+            var offset = position?.div(1000)?.toInt()
+            var failures = 0
+            while (true) {
+                val result = try {
+                    withContext(ioDispatcher) { fetch(offset, if (offset == null) cursor else null) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    delay(RETRY_DELAYS_MS[failures.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
+                    failures++
+                    // Playback went on without the first page: start where the viewer is now.
+                    if (position != null && lastOffsetSeconds == null) {
+                        offset = ((getCurrentPosition() ?: 0) + startTime).div(1000).toInt()
+                    }
+                    continue
                 }
-                if (enableIntegrity) {
-                    response.errors?.find { it.message == "failed integrity check" }?.let {
+                failures = 0
+                when (result) {
+                    Result.IntegrityFailed -> {
                         listener.getIntegrityToken()
-                        isLoading = false
-                        return@launch
+                        break
                     }
-                }
-                val comments = response.data!!.video!!.comments!!
-                val messages = comments.edges!!.mapNotNull { comment ->
-                    comment?.node.let { item ->
-                        item?.message?.let { message ->
-                            val chatMessage = StringBuilder()
-                            val emotes = message.fragments?.mapNotNull { fragment ->
-                                fragment?.text?.let { text ->
-                                    fragment.emote?.emoteID?.let { id ->
-                                        TwitchEmote(
-                                            id = id,
-                                            begin = chatMessage.codePointCount(0, chatMessage.length),
-                                            end = chatMessage.codePointCount(0, chatMessage.length) + text.lastIndex
-                                        )
-                                    }.also { chatMessage.append(text) }
-                                }
-                            }
-                            val badges = message.userBadges?.mapNotNull { badge ->
-                                badge?.setID?.let { setId ->
-                                    badge.version?.let { version ->
-                                        Badge(
-                                            setId = setId,
-                                            version = version,
-                                        )
-                                    }
-                                }
-                            }
-                            VideoChatMessage(
-                                id = item.id,
-                                offsetSeconds = item.contentOffsetSeconds,
-                                userId = item.commenter?.id,
-                                userLogin = item.commenter?.login,
-                                userName = item.commenter?.displayName,
-                                message = chatMessage.toString(),
-                                color = message.userColor,
-                                emotes = emotes,
-                                badges = badges,
-                                fullMsg = null
-                            )
+                    Result.Unavailable -> break
+                    is Result.Page -> {
+                        val previousCursor = cursor
+                        add(result.messages)
+                        cursor = result.cursor
+                        if (!cursor.isNullOrBlank()) {
+                            // Only a delivered message asks for the next page, so go on past an empty one.
+                            if (list.isNotEmpty() || cursor == previousCursor) break
+                            offset = null
+                        } else {
+                            // Twitch gives the last page no cursor, and a request without one returns
+                            // the start of the recording. New messages have to be asked for by time.
+                            if (!isRecordingGrowing()) break
+                            delay(GROWING_POLL_MS)
+                            while (list.size > LOAD_THRESHOLD) delay(QUEUE_CHECK_MS)
+                            offset = lastOffsetSeconds ?: ((getCurrentPosition() ?: 0) + startTime).div(1000).toInt()
                         }
                     }
                 }
-                messageJob?.cancel()
-                list.addAll(messages)
-                cursor = if (comments.pageInfo?.hasNextPage != false) comments.edges.lastOrNull()?.cursor?.toString() else null
-                isLoading = false
-                startJob()
-            } catch (e: Exception) {
-                try {
-                    val response = if (position != null) {
-                        graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, offset = position.div(1000).toInt())
-                    } else {
-                        graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, cursor = cursor)
-                    }
-                    if (enableIntegrity) {
-                        response.errors?.find { it.message == "failed integrity check" }?.let {
-                            listener.getIntegrityToken()
-                            isLoading = false
-                            return@launch
+            }
+            isLoading = false
+        }
+    }
+
+    private fun add(messages: List<VideoChatMessage>) {
+        messageJob?.cancel()
+        messages.forEach { message ->
+            // Pages asked for by time overlap the one before.
+            if (message.id == null || recentIds.add(message.id)) list.add(message)
+            message.offsetSeconds?.let { lastOffsetSeconds = max(lastOffsetSeconds ?: 0, it) }
+        }
+        val ids = recentIds.iterator()
+        while (recentIds.size > MAX_RECENT_IDS && ids.hasNext()) {
+            ids.next()
+            ids.remove()
+        }
+        startJob()
+    }
+
+    private sealed interface Result {
+        /** [cursor] is null when Twitch has nothing after this page yet. */
+        class Page(val messages: List<VideoChatMessage>, val cursor: String?) : Result
+        object IntegrityFailed : Result
+
+        /** The video no longer exists. */
+        object Unavailable : Result
+    }
+
+    private suspend fun fetch(offset: Int?, cursor: String?): Result {
+        return try {
+            fetchQuery(offset, cursor)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fetchPersisted(offset, cursor)
+        }
+    }
+
+    private suspend fun fetchQuery(offset: Int?, cursor: String?): Result {
+        val response = graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, offset = offset, cursor = cursor)
+        if (enableIntegrity && response.errors?.any { it.message == "failed integrity check" } == true) {
+            return Result.IntegrityFailed
+        }
+        val comments = response.data!!.video!!.comments!!
+        val messages = comments.edges!!.mapNotNull { comment ->
+            comment?.node.let { item ->
+                item?.message?.let { message ->
+                    val chatMessage = StringBuilder()
+                    val emotes = message.fragments?.mapNotNull { fragment ->
+                        fragment?.text?.let { text ->
+                            fragment.emote?.emoteID?.let { id ->
+                                TwitchEmote(
+                                    id = id,
+                                    begin = chatMessage.codePointCount(0, chatMessage.length),
+                                    end = chatMessage.codePointCount(0, chatMessage.length) + text.lastIndex
+                                )
+                            }.also { chatMessage.append(text) }
                         }
                     }
-                    val comments = response.data!!.video!!.comments
-                    val messages = comments.edges.mapNotNull { comment ->
-                        comment.node.let { item ->
-                            item.message?.let { message ->
-                                val chatMessage = StringBuilder()
-                                val emotes = message.fragments?.mapNotNull { fragment ->
-                                    fragment.text?.let { text ->
-                                        fragment.emote?.emoteID?.let { id ->
-                                            TwitchEmote(
-                                                id = id,
-                                                begin = chatMessage.codePointCount(0, chatMessage.length),
-                                                end = chatMessage.codePointCount(0, chatMessage.length) + text.lastIndex
-                                            )
-                                        }.also { chatMessage.append(text) }
-                                    }
-                                }
-                                val badges = message.userBadges?.mapNotNull { badge ->
-                                    badge.setID?.let { setId ->
-                                        badge.version?.let { version ->
-                                            Badge(
-                                                setId = setId,
-                                                version = version,
-                                            )
-                                        }
-                                    }
-                                }
-                                VideoChatMessage(
-                                    id = item.id,
-                                    offsetSeconds = item.contentOffsetSeconds,
-                                    userId = item.commenter?.id,
-                                    userLogin = item.commenter?.login,
-                                    userName = item.commenter?.displayName,
-                                    message = chatMessage.toString(),
-                                    color = message.userColor,
-                                    emotes = emotes,
-                                    badges = badges,
-                                    fullMsg = json.encodeToString(item)
+                    val badges = message.userBadges?.mapNotNull { badge ->
+                        badge?.setID?.let { setId ->
+                            badge.version?.let { version ->
+                                Badge(
+                                    setId = setId,
+                                    version = version,
                                 )
                             }
                         }
                     }
-                    messageJob?.cancel()
-                    list.addAll(messages)
-                    cursor = if (comments.pageInfo?.hasNextPage != false) comments.edges.lastOrNull()?.cursor else null
-                    isLoading = false
-                    startJob()
-                } catch (e: Exception) {
-
+                    VideoChatMessage(
+                        id = item.id,
+                        offsetSeconds = item.contentOffsetSeconds,
+                        userId = item.commenter?.id,
+                        userLogin = item.commenter?.login,
+                        userName = item.commenter?.displayName,
+                        message = chatMessage.toString(),
+                        color = message.userColor,
+                        emotes = emotes,
+                        badges = badges,
+                        fullMsg = null
+                    )
                 }
             }
         }
+        return Result.Page(messages, if (comments.pageInfo?.hasNextPage != false) comments.edges.lastOrNull()?.cursor?.toString() else null)
+    }
+
+    private suspend fun fetchPersisted(offset: Int?, cursor: String?): Result {
+        val response = graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, offset = offset, cursor = cursor)
+        if (enableIntegrity && response.errors?.any { it.message == "failed integrity check" } == true) {
+            return Result.IntegrityFailed
+        }
+        if (response.errors.isNullOrEmpty() && response.data != null && response.data.video == null) {
+            return Result.Unavailable
+        }
+        val comments = response.data!!.video!!.comments
+        val messages = comments.edges.mapNotNull { comment ->
+            comment.node.let { item ->
+                item.message?.let { message ->
+                    val chatMessage = StringBuilder()
+                    val emotes = message.fragments?.mapNotNull { fragment ->
+                        fragment.text?.let { text ->
+                            fragment.emote?.emoteID?.let { id ->
+                                TwitchEmote(
+                                    id = id,
+                                    begin = chatMessage.codePointCount(0, chatMessage.length),
+                                    end = chatMessage.codePointCount(0, chatMessage.length) + text.lastIndex
+                                )
+                            }.also { chatMessage.append(text) }
+                        }
+                    }
+                    val badges = message.userBadges?.mapNotNull { badge ->
+                        badge.setID?.let { setId ->
+                            badge.version?.let { version ->
+                                Badge(
+                                    setId = setId,
+                                    version = version,
+                                )
+                            }
+                        }
+                    }
+                    VideoChatMessage(
+                        id = item.id,
+                        offsetSeconds = item.contentOffsetSeconds,
+                        userId = item.commenter?.id,
+                        userLogin = item.commenter?.login,
+                        userName = item.commenter?.displayName,
+                        message = chatMessage.toString(),
+                        color = message.userColor,
+                        emotes = emotes,
+                        badges = badges,
+                        fullMsg = json.encodeToString(item)
+                    )
+                }
+            }
+        }
+        return Result.Page(messages, if (comments.pageInfo?.hasNextPage != false) comments.edges.lastOrNull()?.cursor else null)
     }
 
     private fun startJob() {
@@ -219,7 +285,7 @@ class ChatReplayManager(
                             fullMsg = message.fullMsg
                         )
                     )
-                    if (list.size <= 25 && !cursor.isNullOrBlank() && !isLoading) {
+                    if (list.size <= LOAD_THRESHOLD && !cursor.isNullOrBlank() && !isLoading) {
                         load()
                     }
                 } else if (!isActive) break
@@ -234,6 +300,9 @@ class ChatReplayManager(
                 loadJob?.cancel()
                 messageJob?.cancel()
                 list.clear()
+                cursor = null
+                lastOffsetSeconds = null
+                recentIds.clear()
                 coroutineScope.launch {
                     listener.clearMessages()
                 }
@@ -258,5 +327,14 @@ class ChatReplayManager(
         suspend fun onChatMessage(message: ChatMessage) {}
         suspend fun clearMessages() {}
         suspend fun getIntegrityToken() {}
+    }
+
+    private companion object {
+        /** Messages left in the queue when the next page is asked for. */
+        const val LOAD_THRESHOLD = 25
+        const val GROWING_POLL_MS = 10_000L
+        const val QUEUE_CHECK_MS = 1_000L
+        const val MAX_RECENT_IDS = 500
+        val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 10_000, 20_000, 30_000, 60_000)
     }
 }
