@@ -90,11 +90,13 @@ import com.github.andreyasadchy.xtra.util.BuildFeatures
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.UpdateUtils
+import com.github.andreyasadchy.xtra.util.applyRestingOrientation
 import com.github.andreyasadchy.xtra.util.applyTheme
 import com.github.andreyasadchy.xtra.util.applyTvFocusOutline
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.isTelevision
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.restingOrientation
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.github.andreyasadchy.xtra.util.update.UpdateHost
 import com.google.android.material.color.MaterialColors
@@ -153,6 +155,7 @@ class SettingsActivity : AppCompatActivity() {
             setResult()
         }
         applyTheme()
+        applyRestingOrientation()
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         UpdateDialogController(this, updateViewModel.updater, UpdateHost.SETTINGS)
@@ -834,6 +837,10 @@ class SettingsActivity : AppCompatActivity() {
                     )
                     true
                 }
+            }
+            findPreference<SwitchPreferenceCompat>(C.UI_REVERSE_PORTRAIT)?.setOnPreferenceChangeListener { _, newValue ->
+                requireActivity().requestedOrientation = restingOrientation(newValue == true)
+                true
             }
             findPreference<SwitchPreferenceCompat>(C.UI_DRAW_BEHIND_CUTOUTS)?.apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

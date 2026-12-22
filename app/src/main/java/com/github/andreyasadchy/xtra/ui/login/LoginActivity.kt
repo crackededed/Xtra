@@ -36,6 +36,7 @@ import com.github.andreyasadchy.xtra.databinding.ActivityLoginBinding
 import com.github.andreyasadchy.xtra.repository.AuthRepository
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
+import com.github.andreyasadchy.xtra.util.applyRestingOrientation
 import com.github.andreyasadchy.xtra.util.applyTheme
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.getSafeBoolean
@@ -91,6 +92,7 @@ class LoginActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyTheme()
+        applyRestingOrientation()
         nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)

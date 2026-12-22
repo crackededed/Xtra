@@ -971,6 +971,15 @@ Turn on Player settings → Gestures → Extended zoom.
   as before. A 16:10 tablet with the setting on: Fit and Fill still snap, and
   magnifying past Fill works.
 
+### Reverse portrait
+
+- [ ] By default, turning the phone upside down does not turn the app over; other rotation behaves as in 1.8.2.
+- [ ] Turn on Settings → UI → Allow upside-down portrait: Settings follows at once and the main screen on return. Turn it off again and check both go back.
+- [ ] With the option and auto-rotate enabled on a phone that supports reverse portrait, turn it 180 degrees on Following, Settings, sign-in and the player. Check views, touch coordinates and window insets.
+- [ ] With rotation locked, check normal portrait remains fixed. Enter fullscreen and minimize, restore immediately, and open another stream during the minimize animation. Verify nothing overrides the visible player's orientation.
+- [ ] Enter PiP within 500 ms of landscape minimize, then expand. Repeat after the 500 ms window and check the returned player and browse layout with auto-rotate on and off.
+- [ ] Check live and VoD, stream switching, minimize/restore, close/reopen, PiP/background, speed/quality, gestures, floating chat, and Android TV landscape.
+
 ### Half-folded layout
 
 - [ ] Foldable inner screen, landscape, side chat open: half-fold like a laptop.

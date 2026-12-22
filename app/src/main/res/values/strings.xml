@@ -598,6 +598,8 @@
     <string name="download_end_wait">Wait time after stream</string>
     <string name="download_end_wait_summary">Minutes to wait for another stream to start after the previous one has ended</string>
     <string name="draw_behind_cutouts">Draw behind display cutouts</string>
+    <string name="reverse_portrait" tools:ignore="MissingTranslation">Allow upside-down portrait</string>
+    <string name="reverse_portrait_summary" tools:ignore="MissingTranslation">Rotate the app when the phone is turned upside down and auto-rotate is on</string>
     <string name="text_size">Text size</string>
     <string name="backup_settings">Backup settings and data</string>
     <string name="restore_settings">Restore settings and data</string>
