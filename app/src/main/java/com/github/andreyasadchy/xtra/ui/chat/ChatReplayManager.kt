@@ -41,11 +41,12 @@ class ChatReplayManager(
     private var lastCheckedPosition = 0L
     private var playbackSpeed: Float? = null
     private var lastOffsetSeconds: Int? = null
-    private val recentIds = LinkedHashSet<String>()
+    /** Messages already queued, by ID, with their offset in seconds. */
+    private val recentIds = LinkedHashMap<String, Int>()
     var isActive = true
 
     fun start() {
-        if (!started) {
+        if (!started && isActive) {
             started = true
             val currentPosition = getCurrentPosition() ?: 0
             lastCheckedPosition = currentPosition
@@ -95,12 +96,12 @@ class ChatReplayManager(
                     }
                     Result.Unavailable -> break
                     is Result.Page -> {
-                        val previousCursor = cursor
                         add(result.messages)
-                        cursor = result.cursor
+                        // A cursor that doesn't move on is no better than none.
+                        cursor = result.cursor.takeIf { it != cursor }
                         if (!cursor.isNullOrBlank()) {
                             // Only a delivered message asks for the next page, so go on past an empty one.
-                            if (list.isNotEmpty() || cursor == previousCursor) break
+                            if (list.isNotEmpty()) break
                             offset = null
                         } else {
                             // Twitch gives the last page no cursor, and a request without one returns
@@ -108,7 +109,8 @@ class ChatReplayManager(
                             if (!isRecordingGrowing()) break
                             delay(GROWING_POLL_MS)
                             while (list.size > LOAD_THRESHOLD) delay(QUEUE_CHECK_MS)
-                            offset = lastOffsetSeconds ?: ((getCurrentPosition() ?: 0) + startTime).div(1000).toInt()
+                            // Without any message yet, ask from the same place again: one may have come in since.
+                            offset = lastOffsetSeconds ?: offset ?: ((getCurrentPosition() ?: 0) + startTime).div(1000).toInt()
                         }
                     }
                 }
@@ -121,14 +123,13 @@ class ChatReplayManager(
         messageJob?.cancel()
         messages.forEach { message ->
             // Pages asked for by time overlap the one before.
-            if (message.id == null || recentIds.add(message.id)) list.add(message)
+            if (message.id == null || recentIds.put(message.id, message.offsetSeconds ?: 0) == null) list.add(message)
             message.offsetSeconds?.let { lastOffsetSeconds = max(lastOffsetSeconds ?: 0, it) }
         }
+        // Forget old messages, but in a fast chat keep all that the next page asked for by time can repeat.
+        val oldest = (lastOffsetSeconds ?: 0) - OVERLAP_SECONDS
         val ids = recentIds.iterator()
-        while (recentIds.size > MAX_RECENT_IDS && ids.hasNext()) {
-            ids.next()
-            ids.remove()
-        }
+        while (recentIds.size > MIN_RECENT_IDS && ids.hasNext() && ids.next().value < oldest) ids.remove()
         startJob()
     }
 
@@ -295,7 +296,7 @@ class ChatReplayManager(
     }
 
     fun updatePosition(position: Long) {
-        if (started && lastCheckedPosition != position) {
+        if (started && isActive && lastCheckedPosition != position) {
             if (position - lastCheckedPosition !in 0..20000) {
                 loadJob?.cancel()
                 messageJob?.cancel()
@@ -316,7 +317,7 @@ class ChatReplayManager(
     }
 
     fun updateSpeed(speed: Float) {
-        if (started && playbackSpeed != speed) {
+        if (started && isActive && playbackSpeed != speed) {
             playbackSpeed = speed
             messageJob?.cancel()
             startJob()
@@ -334,7 +335,8 @@ class ChatReplayManager(
         const val LOAD_THRESHOLD = 25
         const val GROWING_POLL_MS = 10_000L
         const val QUEUE_CHECK_MS = 1_000L
-        const val MAX_RECENT_IDS = 500
+        const val MIN_RECENT_IDS = 500
+        const val OVERLAP_SECONDS = 120
         val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 10_000, 20_000, 30_000, 60_000)
     }
 }

@@ -836,7 +836,8 @@ Twitch gives that page an empty cursor, and a request without a cursor returns t
 start of the recording. The manager therefore asks again by time offset, at most
 every 10 seconds, and drops messages it already has by ID.
 `PlayerFragment.isRecordingGrowing` decides this: Media3 and ExoPlayer use the
-playlist, MediaPlayer counts any recording opened from live rewind. A finished VoD
+playlist. Before it is loaded, while casting and on MediaPlayer, any recording opened
+from live rewind counts as growing. A finished VoD
 stops asking after its last page.
 
 `ChatReplayManagerTest` covers retries, seeks, empty pages and a growing recording.

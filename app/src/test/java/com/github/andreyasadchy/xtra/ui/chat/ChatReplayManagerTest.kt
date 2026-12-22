@@ -29,12 +29,16 @@ class ChatReplayManagerTest {
     private val shown = mutableListOf<Int>()
     private val requests = mutableListOf<Pair<Int?, String?>>()
 
-    /** Offsets, in seconds, of the comments the recording holds so far. */
+    /** The comments the recording holds so far. Their number divided by [perSecond] is their offset. */
     private var comments = listOf<Int>()
+    private var perSecond = 1
+    /** How much earlier than asked a page by time starts. */
+    private var overlapSeconds = 5
     private var pageSize = 50
     private var failNext = 0
     private var growing = false
     private var emptyPageAfter: String? = null
+    private var stuckCursor = false
 
     /**
      * Pages like Twitch: by time a page starts a little early, the last page has no usable
@@ -50,22 +54,23 @@ class ChatReplayManagerTest {
                 throw IOException("offline")
             }
             val rest = when {
-                offset != null -> comments.filter { second -> second >= offset - 5 }
-                !cursor.isNullOrEmpty() -> comments.filter { second -> second > cursor.toInt() }
+                offset != null -> comments.filter { comment -> comment / perSecond >= offset - overlapSeconds }
+                !cursor.isNullOrEmpty() -> comments.filter { comment -> comment > cursor.toInt() }
                 else -> comments
             }
-            page(rest.take(pageSize), rest.size > pageSize, hidden = cursor != null && cursor == emptyPageAfter)
+            val hidden = cursor != null && cursor == emptyPageAfter
+            page(rest.take(pageSize), rest.size > pageSize, hidden, cursor.takeIf { hidden && stuckCursor })
         }
         whenever(repository.loadVideoMessages(anyOrNull(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw IOException("offline") }
     }
 
-    private fun page(offsets: List<Int>, more: Boolean, hidden: Boolean) =
+    private fun page(comments: List<Int>, more: Boolean, hidden: Boolean, cursor: String?) =
         ApolloResponse.Builder(VideoCommentsQuery(), UUID.randomUUID())
             .data(VideoCommentsQuery.Data(VideoCommentsQuery.Video(VideoCommentsQuery.Comments(
-                offsets.map {
-                    VideoCommentsQuery.Edge(if (more) "$it" else "", VideoCommentsQuery.Node(
-                        VideoCommentsQuery.Commenter("Fixture", "123", "fixture"), it, "id-$it",
+                comments.map {
+                    VideoCommentsQuery.Edge(cursor ?: if (more) "$it" else "", VideoCommentsQuery.Node(
+                        VideoCommentsQuery.Commenter("Fixture", "123", "fixture"), it / perSecond, "id-$it",
                         if (hidden) null else VideoCommentsQuery.Message(
                             listOf(VideoCommentsQuery.Fragment(null, "$it")), emptyList(), null)))
                 },
@@ -134,6 +139,50 @@ class ChatReplayManagerTest {
         replay.stop()
     }
 
+    @Test fun `the first message of a quiet recording is not skipped`() = runTest {
+        growing = true
+        stubTwitch()
+        val replay = replay { currentTime }
+        replay.start()
+        advanceTimeBy(2_000)
+        comments = listOf(3)
+        advanceTimeBy(20_000)
+        assertEquals(listOf(3), shown)
+        replay.stop()
+    }
+
+    @Test fun `a fast chat is not repeated when a page by time starts far back`() = runTest {
+        growing = true
+        perSecond = 20
+        overlapSeconds = 45
+        stubTwitch()
+        val replay = replay { currentTime }
+        repeat(100) {
+            comments = (0 until (30 + (currentTime / 1000).toInt()) * perSecond).toList()
+            if (it == 0) replay.start()
+            advanceTimeBy(1_000)
+        }
+        assertEquals((0 until 100 * perSecond).toList(), shown)
+        replay.stop()
+    }
+
+    @Test fun `a cursor that does not move on does not end the chat of a growing recording`() = runTest {
+        growing = true
+        comments = (0..90).toList()
+        pageSize = 1
+        emptyPageAfter = "0"
+        stuckCursor = true
+        stubTwitch()
+        val replay = replay { currentTime }
+        replay.start()
+        advanceTimeBy(5_000)
+        assertEquals(listOf(0), shown)
+        emptyPageAfter = null
+        advanceTimeBy(15_500)
+        assertEquals((0..20).toList(), shown)
+        replay.stop()
+    }
+
     @Test fun `a finished recording is not asked again after its last page`() = runTest {
         comments = (0..30).toList()
         stubTwitch()
@@ -198,6 +247,20 @@ class ChatReplayManagerTest {
         advanceTimeBy(600_000)
         assertEquals(1, requests.size)
         replay.stop()
+    }
+
+    @Test fun `a seek after stopping loads nothing`() = runTest {
+        growing = true
+        comments = (0..100).toList()
+        stubTwitch()
+        val replay = replay { currentTime }
+        replay.start()
+        advanceTimeBy(3_000)
+        replay.stop()
+        val sent = requests.size
+        replay.updatePosition(90_000)
+        advanceTimeBy(600_000)
+        assertEquals(sent, requests.size)
     }
 
     @Test fun `stopping ends the retries`() = runTest {
