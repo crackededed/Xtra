@@ -705,6 +705,9 @@ class PlaybackService : MediaSessionService() {
                                 } == true
                                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply {
                                     putBoolean(RESULT, adSegment)
+                                    if (controller.packageName == packageName) {
+                                        putString(URI, playlist?.baseUri)
+                                    }
                                 }))
                             }
                             GET_QUALITIES -> {

@@ -322,72 +322,42 @@ class Media3Fragment : PlayerFragment() {
                                 && !requireContext().prefs().getString(C.PROXY_HOST, null).isNullOrBlank()
                                 && requireContext().prefs().getString(C.PROXY_PORT, null)?.toIntOrNull() != null
                         if (hideAds || useProxy) {
-                            player?.sendCustomCommand(
+                            val adController = player ?: return
+                            val adRequest = sourceRequest
+                            adController.sendCustomCommand(
                                 SessionCommand(PlaybackService.CHECK_ADS, Bundle.EMPTY),
                                 Bundle.EMPTY
                             )?.let { result ->
                                 result.addListener({
-                                    if (result.get().resultCode == SessionResult.RESULT_SUCCESS) {
-                                        val playingAds = result.get().extras.getBoolean(PlaybackService.RESULT)
+                                    if (!isCurrentSourceController(adController) || adRequest != sourceRequest) return@addListener
+                                    val adState = runCatching { result.get() }.getOrNull() ?: return@addListener
+                                    if (adState.resultCode == SessionResult.RESULT_SUCCESS) {
+                                        val playingAds = adState.extras.getBoolean(PlaybackService.RESULT)
                                         val oldValue = viewModel.playingAds
                                         viewModel.playingAds = playingAds
+                                        currentAdPlaylistUrl = adState.extras.getString(PlaybackService.URI) ?: viewModel.quality?.url
                                         if (playingAds) {
-                                            if (viewModel.usingProxy) {
-                                                if (!viewModel.stopProxy) {
-                                                    player?.sendCustomCommand(
-                                                        SessionCommand(
-                                                            PlaybackService.TOGGLE_PROXY, Bundle().apply {
-                                                                putBoolean(PlaybackService.USING_PROXY, false)
-                                                            }
-                                                        ), Bundle.EMPTY
-                                                    )
-                                                    viewModel.usingProxy = false
-                                                    viewModel.stopProxy = true
+                                            val playlist = currentAdPlaylistUrl
+                                            if (!oldValue && !viewModel.usingProxy && !adProxyFailed &&
+                                                useProxy && !playlist.isNullOrBlank()
+                                            ) {
+                                                viewModel.usingProxy = true
+                                                setAdProxy(adController, true)
+                                                watchDirectPlaylist(
+                                                    playlistUrl = { currentAdPlaylistUrl?.takeIf { it.isNotBlank() } ?: playlist },
+                                                    ownsSource = { isCurrentSourceController(adController) && adRequest == sourceRequest },
+                                                    stopProxy = { setAdProxy(adController, false) },
+                                                )
+                                            } else if (hideAds && !viewModel.hidden) {
+                                                viewModel.hidden = true
+                                                if (viewModel.quality?.name != AUDIO_ONLY_QUALITY) {
+                                                    adController.trackSelectionParameters = adController.trackSelectionParameters.buildUpon().apply {
+                                                        setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
+                                                    }.build()
+                                                    binding.playerSurface.visibility = View.GONE
                                                 }
-                                            } else {
-                                                if (!oldValue) {
-                                                    val playlist = viewModel.quality?.url
-                                                    if (!viewModel.stopProxy && !playlist.isNullOrBlank() && useProxy) {
-                                                        player?.sendCustomCommand(
-                                                            SessionCommand(
-                                                                PlaybackService.TOGGLE_PROXY, Bundle().apply {
-                                                                    putBoolean(PlaybackService.USING_PROXY, false)
-                                                                }
-                                                            ), Bundle.EMPTY
-                                                        )
-                                                        viewModel.usingProxy = true
-                                                        viewLifecycleOwner.lifecycleScope.launch {
-                                                            for (i in 0 until 10) {
-                                                                delay(10000)
-                                                                if (!viewModel.checkPlaylist(requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), playlist)) {
-                                                                    break
-                                                                }
-                                                            }
-                                                            player?.sendCustomCommand(
-                                                                SessionCommand(
-                                                                    PlaybackService.TOGGLE_PROXY, Bundle().apply {
-                                                                        putBoolean(PlaybackService.USING_PROXY, false)
-                                                                    }
-                                                                ), Bundle.EMPTY
-                                                            )
-                                                            viewModel.usingProxy = false
-                                                        }
-                                                    } else {
-                                                        if (hideAds) {
-                                                            viewModel.hidden = true
-                                                            player?.let { player ->
-                                                                if (viewModel.quality?.name != AUDIO_ONLY_QUALITY) {
-                                                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
-                                                                        setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
-                                                                    }.build()
-                                                                    binding.playerSurface.visibility = View.GONE
-                                                                }
-                                                                player.volume = 0f
-                                                            }
-                                                            Toast.makeText(requireContext(), R.string.waiting_ads, Toast.LENGTH_LONG).show()
-                                                        }
-                                                    }
-                                                }
+                                                adController.volume = 0f
+                                                Toast.makeText(requireContext(), R.string.waiting_ads, Toast.LENGTH_LONG).show()
                                             }
                                         } else {
                                             if (hideAds && viewModel.hidden) {
@@ -570,8 +540,20 @@ class Media3Fragment : PlayerFragment() {
             it.currentMediaItem?.mediaId == "video:${arguments?.getString(KEY_VIDEO_ID)}"
     } == true
 
+    private var currentAdPlaylistUrl: String? = null
+
+    private fun setAdProxy(controller: MediaController, enabled: Boolean) {
+        controller.sendCustomCommand(
+            SessionCommand(PlaybackService.TOGGLE_PROXY, bundleOf(PlaybackService.USING_PROXY to enabled)),
+            Bundle.EMPTY,
+        )
+    }
+
     override fun startStream(url: String?) {
         if (player == null) return deferSourceStart { startStream(url) }
+        if (viewModel.usingProxy) player?.let { setAdProxy(it, false) }
+        resetAdProxyState()
+        currentAdPlaylistUrl = null
         sendSourceCommand(
             SessionCommand(
                     PlaybackService.START_STREAM, bundleOf(
@@ -838,16 +820,28 @@ class Media3Fragment : PlayerFragment() {
     private fun handleStreamError(error: PlaybackException) {
         val controller = player ?: return
         val item = controller.currentMediaItem
+        val request = sourceRequest
+        val wasUsingAdProxy = viewModel.usingProxy
+        if (wasUsingAdProxy) {
+            stopAdProxyCheck(failed = true)
+            setAdProxy(controller, false)
+        }
         controller.sendCustomCommand(
             SessionCommand(PlaybackService.GET_ERROR_CODE, Bundle.EMPTY),
             Bundle.EMPTY
         )?.let { result ->
             result.addListener({
-                if (!isAdded || view == null || player !== controller || controller.currentMediaItem != item) return@addListener
-                val response = result.get()
+                if (!isAdded || view == null || player !== controller ||
+                    controller.currentMediaItem != item || sourceRequest != request
+                ) return@addListener
+                val response = runCatching { result.get() }.getOrNull() ?: return@addListener
                 if (response.resultCode == SessionResult.RESULT_SUCCESS &&
                     !response.extras.getBoolean(PlaybackService.RECOVERING)) {
                     val responseCode = response.extras.getInt(PlaybackService.RESULT)
+                    if (wasUsingAdProxy && controller.playWhenReady) {
+                        controller.prepare()
+                        return@addListener
+                    }
                     // Keep the existing one-way proxy fallback, without a delayed
                     // callback that could reopen a replaced or paused player.
                     if (viewModel.useCustomProxy && responseCode >= 400 && controller.playWhenReady) {

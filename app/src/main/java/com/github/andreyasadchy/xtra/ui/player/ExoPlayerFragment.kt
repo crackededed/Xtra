@@ -244,44 +244,21 @@ class ExoPlayerFragment : PlayerFragment() {
                                     val oldValue = viewModel.playingAds
                                     viewModel.playingAds = playingAds
                                     if (playingAds) {
-                                        if (viewModel.usingProxy) {
-                                            if (!viewModel.stopProxy) {
-                                                playbackService?.proxyMediaPlaylist = false
-                                                viewModel.usingProxy = false
-                                                viewModel.stopProxy = true
-                                            }
-                                        } else {
-                                            if (!oldValue) {
-                                                val playlist = viewModel.quality?.url
-                                                if (!viewModel.stopProxy && !playlist.isNullOrBlank() && useProxy) {
-                                                    playbackService?.proxyMediaPlaylist = false
-                                                    viewModel.usingProxy = true
-                                                    viewLifecycleOwner.lifecycleScope.launch {
-                                                        for (i in 0 until 10) {
-                                                            delay(10000)
-                                                            if (!viewModel.checkPlaylist(requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), playlist)) {
-                                                                break
-                                                            }
-                                                        }
-                                                        playbackService?.proxyMediaPlaylist = false
-                                                        viewModel.usingProxy = false
-                                                    }
-                                                } else {
-                                                    if (hideAds) {
-                                                        viewModel.hidden = true
-                                                        player?.let { player ->
-                                                            if (viewModel.quality?.name != AUDIO_ONLY_QUALITY) {
-                                                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
-                                                                    setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
-                                                                }.build()
-                                                                binding.playerSurface.visibility = View.GONE
-                                                            }
-                                                            player.volume = 0f
-                                                        }
-                                                        Toast.makeText(requireContext(), R.string.waiting_ads, Toast.LENGTH_LONG).show()
-                                                    }
+                                        val playlistUrl = playlist?.baseUri ?: viewModel.quality?.url
+                                        val proxyStarted = !oldValue && !viewModel.usingProxy && !adProxyFailed &&
+                                            useProxy && startAdProxy(playlistUrl)
+                                        if (!proxyStarted && hideAds && !viewModel.hidden) {
+                                            viewModel.hidden = true
+                                            player?.let { player ->
+                                                if (viewModel.quality?.name != AUDIO_ONLY_QUALITY) {
+                                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
+                                                        setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
+                                                    }.build()
+                                                    binding.playerSurface.visibility = View.GONE
                                                 }
+                                                player.volume = 0f
                                             }
+                                            Toast.makeText(requireContext(), R.string.waiting_ads, Toast.LENGTH_LONG).show()
                                         }
                                     } else {
                                         if (hideAds && viewModel.hidden) {
@@ -306,6 +283,13 @@ class ExoPlayerFragment : PlayerFragment() {
                             Log.e(tag, "Player error", error)
                             when (videoType) {
                                 STREAM -> {
+                                    if (viewModel.usingProxy) {
+                                        stopAdProxyCheck(failed = true)
+                                        playbackService?.proxyMediaPlaylist = false
+                                        val activePlayer = player
+                                        if (activePlayer?.playWhenReady == true) activePlayer.prepare()
+                                        return
+                                    }
                                     val responseCode = (player?.playerError?.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
                                     val connectivityManager = requireContext().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                                     val networkCapabilities = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
@@ -454,8 +438,23 @@ class ExoPlayerFragment : PlayerFragment() {
         player?.playbackState == Player.STATE_READY &&
             playbackService?.videoId?.toString() == arguments?.getString(KEY_VIDEO_ID)
 
+    private fun startAdProxy(playlistUrl: String?): Boolean {
+        val url = playlistUrl?.takeIf { it.isNotBlank() } ?: return false
+        val activePlayer = player ?: return false
+        val service = playbackService ?: return false
+        viewModel.usingProxy = true
+        service.proxyMediaPlaylist = true
+        watchDirectPlaylist(
+            playlistUrl = { (activePlayer.currentManifest as? HlsManifest)?.mediaPlaylist?.baseUri ?: url },
+            ownsSource = { player === activePlayer && playbackService === service },
+            stopProxy = { service.proxyMediaPlaylist = false },
+        )
+        return true
+    }
+
     override fun startStream(url: String?) {
         player?.let { player ->
+            resetAdProxyState()
             playbackService?.videoId = null
             playbackService?.offlineVideoId = null
             playbackService?.proxyMediaPlaylist = false

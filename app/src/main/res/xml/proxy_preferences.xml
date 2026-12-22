@@ -8,13 +8,14 @@
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="player_stream_proxy"
-            android:summary="@string/use_custom_proxy_desc"
+            android:summary="@string/stream_proxy_disclosure"
             android:title="@string/use_custom_proxy"
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
         <EditTextPreference
             android:defaultValue="https://api.ttv.lol/playlist/$channel.m3u8?allow_source=true&amp;allow_audio_only=true&amp;fast_bread=true"
+            android:dialogMessage="@string/use_custom_proxy_desc"
             android:key="player_proxy_url"
             android:summary="@string/stream_proxy_url_desc"
             android:title="@string/stream_proxy_url"
