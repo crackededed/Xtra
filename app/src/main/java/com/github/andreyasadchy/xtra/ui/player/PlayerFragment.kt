@@ -378,6 +378,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     private var liveRewindStartup: Job? = null
     private var liveRewindDialog: androidx.appcompat.app.AlertDialog? = null
     private var clipDialog: androidx.appcompat.app.AlertDialog? = null
+    private var titleDialog: androidx.appcompat.app.AlertDialog? = null
 
     @Inject
     lateinit var authRepository: AuthRepository
@@ -1795,6 +1796,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         liveRewindOrigin() != null -> getString(R.string.live_rewind_recording_title, titleText)
                         else -> titleText
                     }
+                    val fullTitle = title.text.toString()
+                    title.setOnClickListener { showFullTitle(fullTitle) }
                 }
                 protectPlayerTitle(requireArguments().getString(KEY_GAME_ID), requireArguments().getString(KEY_GAME_NAME))
                 val gameName = requireArguments().getString(KEY_GAME_NAME)
@@ -3482,6 +3485,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    /** The controls have room for one line, and Android cuts a toast to two lines. */
+    private fun showFullTitle(title: String) {
+        titleDialog?.dismiss()
+        titleDialog = requireContext().getAlertDialogBuilder()
+            .setMessage(title)
+            .setPositiveButton(R.string.close, null)
+            .create().also { dialog ->
+                dialog.setOnDismissListener { if (titleDialog === dialog) titleDialog = null }
+                dialog.show()
+            }
+    }
+
     /**
      * Replace a Spoiler Shield protected title with a tap-to-reveal label. It runs after the
      * title is bound, so callers keep deciding what the title says and whether it shows.
@@ -3498,7 +3513,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         view.setOnClickListener {
             viewModel.spoilerRevealedTitle = visibleTitle
             view.text = visibleTitle
-            view.setOnClickListener { Toast.makeText(requireContext(), visibleTitle, Toast.LENGTH_SHORT).show() }
+            view.setOnClickListener { showFullTitle(visibleTitle) }
         }
     }
 
@@ -3509,7 +3524,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         val view = binding.playerControls.title
         viewModel.spoilerRevealedTitle = null
         view.text = title
-        view.setOnClickListener { Toast.makeText(requireContext(), title, Toast.LENGTH_SHORT).show() }
+        view.setOnClickListener { showFullTitle(title) }
         protectPlayerTitle(boundGameId, boundGameName)
     }
 
@@ -3543,7 +3558,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 text = title.trim()
                 visibility = View.VISIBLE
                 setOnClickListener {
-                    Toast.makeText(requireContext(), title.trim(), Toast.LENGTH_SHORT).show()
+                    showFullTitle(title.trim())
                 }
             } else {
                 text = null
@@ -4374,6 +4389,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 liveRewindDiscovery?.cancel()
                 liveRewindDialog?.dismiss()
                 clipDialog?.dismiss()
+                titleDialog?.dismiss()
                 restoreBrightness()
                 hidePlayerPopup(restoreFocus = false, animate = false)
         dismissVodResumeTouchBanner(markHandled = false)
@@ -4460,6 +4476,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         liveRewindStartup = null
         liveRewindDialog?.dismiss()
         clipDialog?.dismiss()
+        titleDialog?.dismiss()
         restoreBrightness()
         super.onStop()
         binding.playerControls.root.removeCallbacks(controllerHideAction)
@@ -4739,6 +4756,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         liveRewindDiscovery?.cancel()
         liveRewindDialog?.dismiss()
         clipDialog?.dismiss()
+        titleDialog?.dismiss()
         with(binding) {
             isMaximized = false
             // Restore original brightness when minimizing
@@ -5184,6 +5202,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         liveRewindStartup?.cancel()
         liveRewindDialog?.dismiss()
         clipDialog?.dismiss()
+        titleDialog?.dismiss()
         doubleTapChatSnapshot = null
         // A new view starts with sidebar chat; the chat fragment's view is already gone.
         // Clear the mode first, so hiding the card does not leave the surviving chat paused.

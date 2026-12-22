@@ -134,7 +134,7 @@
                 android:textSize="15sp"
                 android:visibility="gone"
                 app:autoSizeMaxTextSize="15sp"
-                app:autoSizeMinTextSize="7sp"
+                app:autoSizeMinTextSize="11dp"
                 app:autoSizeStepGranularity="1sp"
                 app:autoSizeTextType="uniform"
                 tools:text="title"

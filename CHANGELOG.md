@@ -4,6 +4,9 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+### Fixed
+- Tapping the title in the player opens the whole title instead of a message that Android cut to two lines. It now also works on VoDs and clips, and long titles no longer shrink to tiny text.
+
 ## [1.8.2] - 2026-12-20
 
 ### Added

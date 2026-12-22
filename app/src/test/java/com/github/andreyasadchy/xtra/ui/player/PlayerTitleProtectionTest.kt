@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.widget.TextView
 import androidx.core.content.edit
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.FragmentPlayerBinding
@@ -27,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +43,7 @@ class PlayerTitleProtectionTest {
     private val shownTitle get() = binding.playerControls.title.text.toString()
 
     @Before fun setup() {
+        ShadowDialog.reset()
         context.prefs().edit { clear() }
         doReturn(context).whenever(fragment).context
         doReturn(Bundle().apply {
@@ -117,6 +120,30 @@ class PlayerTitleProtectionTest {
         fragment.updateStreamInfo("Taking a break", "g2", "go", "Go")
         assertEquals("Taking a break", playbackTitle())
     }
+
+    @Test fun `tapping a title shows all of it`() {
+        val long = "A very long stream title ".repeat(12).trim()
+        fragment.updateStreamInfo(long, "g1", "chess", "Chess")
+        binding.playerControls.title.performClick()
+        assertEquals(long, dialogText())
+        // Also after returning to the player, which binds the title again.
+        ShadowDialog.reset()
+        fragment.refreshPlayerTitleProtection()
+        binding.playerControls.title.performClick()
+        assertEquals(long, dialogText())
+    }
+
+    @Test fun `a hidden title is revealed before it can be opened`() {
+        protectChannel()
+        fragment.refreshPlayerTitleProtection()
+        binding.playerControls.title.performClick()
+        assertNull(ShadowDialog.getLatestDialog())
+        binding.playerControls.title.performClick()
+        assertEquals("Secret", dialogText())
+    }
+
+    private fun dialogText() =
+        ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message).text.toString()
 
     private fun protectCategory() =
         SpoilerShield.saveRules(context.prefs(), SpoilerShieldRules(categories = listOf(ProtectedCategory(id = "g1"))))
