@@ -17,6 +17,10 @@
         app:iconTint="?attr/colorControlNormal"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/drops"
+        android:title="@string/drops"
+        android:visible="false" />
+    <item
         android:id="@+id/settings"
         android:title="@string/settings" />
     <item

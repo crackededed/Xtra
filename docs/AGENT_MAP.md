@@ -73,6 +73,9 @@ If more code-style rules are needed later, add `docs/CONVENTIONS.md` in a separa
 - Settings: `ui/settings/SettingsActivity.kt`, `SettingsSearch.kt` and `SettingsPanes.kt`;
   dedicated Spoilers screen, Player Live category, category-aware search and wide section selection.
 - Stats area: `app/src/main/java/com/github/andreyasadchy/xtra/ui/stats/`
+- Drops: `ui/drops/` (opened from the overflow menu, `DropsMenu.kt`) shows progress and claims a
+  reward only when its button is pressed, through `repository/DropsRepository.kt`. Twitch counts
+  the minutes from ordinary signed-in playback; ThystTV reports none for Drops.
 - Android resources: `app/src/main/res/`
 - Build versions: `full` (GitHub) and `foss` (F-Droid) flavors in `app/build.gradle.kts`.
   Google-library code (ML Kit translation, Cast) is in `app/src/full/`, with no-ops in
