@@ -158,6 +158,17 @@
         android:title="@string/settings_group_messages"
         app:iconSpaceReserved="false">
 
+        <SeekBarPreference
+            android:defaultValue="0"
+            android:key="chat_delay"
+            android:max="30"
+            android:summary="@string/chat_delay_summary"
+            android:title="@string/chat_delay"
+            app:iconSpaceReserved="false"
+            app:min="0"
+            app:showSeekBarValue="true"
+            app:singleLineTitle="false" />
+
         <EditTextPreference
             android:key="chat_filter_users"
             android:summary="@string/chat_filter_users_summary"

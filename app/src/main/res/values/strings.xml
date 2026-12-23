@@ -181,6 +181,8 @@
     <string name="copy_clip">Copy to clipboard</string>
     <string name="chat_clear">Chat has been cleared by a moderator.</string>
     <string name="chat_clearmsg_hidden" tools:ignore="MissingTranslation">A chat message was deleted.</string>
+    <string name="chat_delay" tools:ignore="MissingTranslation">Delay live chat</string>
+    <string name="chat_delay_summary" tools:ignore="MissingTranslation">Seconds to hold chat back in the player, so it doesn\'t spoil the video. Your own messages appear at once.</string>
     <string name="chat_filter_users" tools:ignore="MissingTranslation">Hide chat from users</string>
     <string name="chat_filter_users_summary" tools:ignore="MissingTranslation">Enter usernames separated by commas. Applies to new and reloaded messages.</string>
     <string name="chat_filter_phrases" tools:ignore="MissingTranslation">Hide chat by word or phrase</string>
