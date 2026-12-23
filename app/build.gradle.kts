@@ -101,7 +101,13 @@ android {
         isIncludeAndroidResources = true
         // The unit tests load Robolectric sandboxes for five SDK levels in one JVM, which no
         // longer fits Gradle's 512 MB default test heap (an OutOfMemoryError on CI).
-        all { it.maxHeapSize = "1g" }
+        all {
+            it.maxHeapSize = "1g"
+            // Robolectric downloads its Android jars itself, and Maven Central often refuses
+            // GitHub's shared runners (429). This is Google's mirror of it.
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "maven-central-mirror")
+        }
     }
     androidResources {
         generateLocaleConfig = true
