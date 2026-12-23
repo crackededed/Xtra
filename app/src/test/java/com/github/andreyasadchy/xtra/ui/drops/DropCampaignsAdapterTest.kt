@@ -35,8 +35,8 @@ class DropCampaignsAdapterTest {
             drop("Coat", unlocked = false), drop("Scarf", watched = 0, required = 0, subs = 2)),
     )
 
-    private fun drop(name: String, watched: Int = 0, required: Int = 60, subs: Int = 0, unlocked: Boolean = true, claimed: Boolean = false, claimId: String? = null) =
-        Drop(name, name, null, watched, required, subs, unlocked, claimed, claimId)
+    private fun drop(name: String, watched: Int = 0, required: Int = 60, subs: Int = 0, unlocked: Boolean = true, claimed: Boolean = false, needsLink: Boolean = false, claimId: String? = null) =
+        Drop(name, name, null, watched, required, subs, unlocked, claimed, needsLink, claimId)
 
     private class Card(theme: Int) {
         val claims = mutableListOf<Drop>()
@@ -61,6 +61,14 @@ class DropCampaignsAdapterTest {
         assertEquals(listOf(waiting), card.claims)
         card.binding.linkButton.performClick()
         assertEquals(listOf("https://account.example"), card.links)
+    }
+
+    @Test fun `an earned reward that needs a linked account says so instead of offering a claim`() {
+        val card = Card(R.style.BaseDarkTheme)
+        card.bind(campaign.copy(drops = listOf(waiting.copy(needsLink = true))))
+        assertFalse(card.row(0).claimButton.isVisible)
+        assertEquals("Earned. Link your game account to claim it.", card.row(0).dropStatus.text.toString())
+        assertTrue(card.binding.linkGroup.isVisible)
     }
 
     @Test fun `updates reuse the rows, and a claim in flight can't be pressed again`() {

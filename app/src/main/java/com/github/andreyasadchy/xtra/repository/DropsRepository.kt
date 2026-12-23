@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.repository
 
 import com.github.andreyasadchy.xtra.model.gql.drops.ClaimDropResponse
+import com.github.andreyasadchy.xtra.model.gql.drops.DropClaimResult
 import com.github.andreyasadchy.xtra.model.gql.drops.DropsInventory
 import com.github.andreyasadchy.xtra.util.C
 import kotlinx.serialization.json.Json
@@ -30,11 +31,11 @@ class DropsRepository @Inject constructor(
     }
 
     /** Claims one earned reward. Claiming it again is harmless: Twitch answers that it already is. */
-    suspend fun claim(headers: Map<String, String>, claimId: String): Boolean {
+    suspend fun claim(headers: Map<String, String>, claimId: String): DropClaimResult {
         require(!headers[C.HEADER_TOKEN].isNullOrBlank() && claimId.isNotBlank())
         return when (val reply = mutationClient.sendOnce(headers, claimBody(claimId))) {
-            is MutationReply.Refused -> false
-            is MutationReply.Answered -> json.decodeFromString(ClaimDropResponse.serializer(), reply.body).claimed()
+            is MutationReply.Refused -> DropClaimResult.FAILED
+            is MutationReply.Answered -> json.decodeFromString(ClaimDropResponse.serializer(), reply.body).result()
         }
     }
 

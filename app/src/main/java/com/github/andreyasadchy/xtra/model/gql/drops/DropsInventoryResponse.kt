@@ -38,7 +38,7 @@ class DropsInventoryResponse(
         val self: DropSelf? = null,
     )
     @Serializable class BenefitEdge(val benefit: Benefit? = null)
-    @Serializable class Benefit(val name: String? = null, val imageAssetURL: String? = null)
+    @Serializable class Benefit(val name: String? = null, val imageAssetURL: String? = null, val distributionType: String? = null)
     @Serializable class DropSelf(
         val hasPreconditionsMet: Boolean? = null,
         val currentMinutesWatched: Int? = null,
@@ -62,19 +62,20 @@ class DropsInventoryResponse(
 
     private fun Campaign.campaign(): DropCampaign? {
         val id = id?.takeIf { it.isNotBlank() } ?: return null
-        val drops = timeBasedDrops.orEmpty().mapNotNull { it?.drop() }.takeIf { it.isNotEmpty() } ?: return null
+        val linkUrl = accountLinkURL?.takeIf { self?.isAccountConnected == false && it.startsWith("https://", true) }
+        val drops = timeBasedDrops.orEmpty().mapNotNull { it?.drop(unlinked = linkUrl != null) }.takeIf { it.isNotEmpty() } ?: return null
         return DropCampaign(
             id = id,
             name = name?.trim()?.takeIf { it.isNotEmpty() } ?: game?.name.orEmpty(),
             gameName = game?.name?.takeIf { it.isNotBlank() },
             imageUrl = game?.boxArtURL ?: imageURL,
             endsAt = endAt?.let { TwitchApiHelper.parseIso8601DateUTC(it) },
-            linkUrl = accountLinkURL?.takeIf { self?.isAccountConnected == false && it.startsWith("https://", true) },
+            linkUrl = linkUrl,
             drops = drops,
         )
     }
 
-    private fun TimeBasedDrop.drop(): Drop? {
+    private fun TimeBasedDrop.drop(unlinked: Boolean): Drop? {
         val id = id?.takeIf { it.isNotBlank() } ?: return null
         val benefits = benefitEdges.orEmpty().mapNotNull { it?.benefit }
         return Drop(
@@ -87,6 +88,8 @@ class DropsInventoryResponse(
             requiredSubs = (requiredSubs ?: 0).coerceAtLeast(0),
             unlocked = self?.hasPreconditionsMet != false,
             claimed = self?.isClaimed == true,
+            // Twitch gives its own badges and emotes to the Twitch account, without a game account.
+            needsLink = unlinked && benefits.none { it.distributionType == "BADGE" || it.distributionType == "EMOTE" },
             claimId = self?.dropInstanceID?.takeIf { it.isNotBlank() },
         )
     }

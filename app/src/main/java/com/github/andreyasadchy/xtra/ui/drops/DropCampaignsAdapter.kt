@@ -78,6 +78,7 @@ class DropCampaignsAdapter(
             dropName.text = drop.name
             val status = when {
                 drop.claimed -> context.getString(R.string.drops_claimed)
+                drop.earned && drop.needsLink -> context.getString(R.string.drops_earned_link)
                 !drop.unlocked -> context.getString(R.string.drops_locked)
                 drop.requiredMinutes > 0 -> context.getString(
                     R.string.drops_minutes, drop.watchedMinutes.coerceAtMost(drop.requiredMinutes), drop.requiredMinutes,

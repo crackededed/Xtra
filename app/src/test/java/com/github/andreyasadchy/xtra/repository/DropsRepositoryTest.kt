@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.repository
 
 import com.github.andreyasadchy.xtra.model.gql.drops.ClaimDropResponse
+import com.github.andreyasadchy.xtra.model.gql.drops.DropClaimResult
 import com.github.andreyasadchy.xtra.model.gql.drops.DropsInventory
 import com.github.andreyasadchy.xtra.model.gql.drops.DropsInventoryResponse
 import com.github.andreyasadchy.xtra.util.C
@@ -48,13 +49,13 @@ class DropsRepositoryTest {
     }.build()
 
     // Twitch's answer on December 23, 2026, shortened and with made-up ids.
-    private fun answer(connected: Boolean, link: String = "https://account.example/link", self: String = SELF) = """
+    private fun answer(connected: Boolean, link: String = "https://account.example/link", self: String = SELF, type: String = "DIRECT_ENTITLEMENT") = """
         {"data":{"currentUser":{"id":"1","inventory":{"dropCampaignsInProgress":[null,{"id":"campaign","detailsURL":"https://a.example",
         "accountLinkURL":"$link","startAt":"2026-12-22T16:01:00Z","endAt":"2027-01-01T04:59:59.999Z","imageURL":"https://img/campaign",
         "name":"DbD | Terrifier ","status":"ACTIVE","self":{"isAccountConnected":$connected},
         "game":{"id":"491487","slug":"dead-by-daylight","name":"Dead by Daylight","boxArtURL":"https://img/box"},
         "eventBasedDrops":[],"timeBasedDrops":[{"id":"drop","name":"Badge","preconditionDrops":null,"requiredMinutesWatched":60,"requiredSubs":0,
-        "benefitEdges":[{"benefit":{"id":"b","imageAssetURL":"https://img/badge","name":"Season's Beatings Badge"},"entitlementLimit":1}],
+        "benefitEdges":[{"benefit":{"id":"b","imageAssetURL":"https://img/badge","name":"Season's Beatings Badge","distributionType":"$type"},"entitlementLimit":1}],
         "self":$self}]}],"gameEventDrops":[]}}},"extensions":{"operationName":"Inventory"}}
     """
 
@@ -88,6 +89,16 @@ class DropsRepositoryTest {
         assertFalse(claimable("""{"currentMinutesWatched":60,"isClaimed":true,"dropInstanceID":"claim"}"""))
     }
 
+    @Test fun `without a linked account only Twitch's own badges and emotes can be claimed`() {
+        val complete = """{"currentMinutesWatched":60,"isClaimed":false,"dropInstanceID":"claim"}"""
+        fun drop(connected: Boolean, type: String) =
+            (inventory(answer(connected, self = complete, type = type)) as DropsInventory.Loaded).campaigns.single().drops.single()
+        assertTrue(drop(connected = false, "DIRECT_ENTITLEMENT").run { earned && needsLink && !claimable })
+        assertTrue(drop(connected = true, "DIRECT_ENTITLEMENT").claimable)
+        assertTrue(drop(connected = false, "BADGE").claimable)
+        assertTrue(drop(connected = false, "EMOTE").claimable)
+    }
+
     @Test fun `answers without a list say why`() {
         assertEquals(DropsInventory.Loaded(emptyList()), inventory("""{"data":{"currentUser":{"inventory":{"dropCampaignsInProgress":null}}}}"""))
         assertEquals(DropsInventory.SignedOut, inventory("""{"data":{"currentUser":null}}"""))
@@ -112,20 +123,23 @@ class DropsRepositoryTest {
             assertEquals(setOf("dropInstanceID"), input.keys)
             assertEquals("claim", input.getValue("dropInstanceID").jsonPrimitive.content)
         }
-        assertTrue(repository(client).claim(headers, "claim"))
+        assertEquals(DropClaimResult.CLAIMED, repository(client).claim(headers, "claim"))
         assertEquals(1, requests.get())
     }
 
     @Test fun `only Twitch's own confirmation counts as claimed`() {
-        fun claimed(body: String) = json.decodeFromString(ClaimDropResponse.serializer(), body).claimed()
-        assertTrue(claimed("""{"data":{"claimDropRewards":{"status":"DROP_INSTANCE_ALREADY_CLAIMED"}}}"""))
-        assertFalse(claimed("""{"data":{"claimDropRewards":null}}"""))
-        assertFalse(claimed("""{"data":{"claimDropRewards":{"status":"SOMETHING_NEW"}}}"""))
-        assertFalse(claimed("""{"errors":[{"message":"service timeout"}],"data":{"claimDropRewards":{"status":"ELIGIBLE_FOR_ALL"}}}"""))
+        fun result(body: String) = json.decodeFromString(ClaimDropResponse.serializer(), body).result()
+        assertEquals(DropClaimResult.CLAIMED, result("""{"data":{"claimDropRewards":{"status":"ELIGIBLE_FOR_ALL","isUserAccountConnected":true}}}"""))
+        assertEquals(DropClaimResult.CLAIMED, result("""{"data":{"claimDropRewards":{"status":"DROP_INSTANCE_ALREADY_CLAIMED"}}}"""))
+        // Twitch's real answer on December 23, 2026 to a claim that awarded nothing.
+        assertEquals(DropClaimResult.NOT_LINKED, result("""{"data":{"claimDropRewards":{"status":"ELIGIBLE_FOR_ALL","isUserAccountConnected":false}}}"""))
+        assertEquals(DropClaimResult.FAILED, result("""{"data":{"claimDropRewards":null}}"""))
+        assertEquals(DropClaimResult.FAILED, result("""{"data":{"claimDropRewards":{"status":"SOMETHING_NEW"}}}"""))
+        assertEquals(DropClaimResult.FAILED, result("""{"errors":[{"message":"service timeout"}],"data":{"claimDropRewards":{"status":"ELIGIBLE_FOR_ALL"}}}"""))
     }
 
     @Test fun `a refused claim is not claimed, and a lost answer is not retried`() = runTest {
-        assertFalse(repository(answering(401, "{}")).claim(headers, "claim"))
+        assertEquals(DropClaimResult.FAILED, repository(answering(401, "{}")).claim(headers, "claim"))
         val count = AtomicInteger()
         val broken = OkHttpClient.Builder().addInterceptor { count.incrementAndGet(); throw IOException("fixture") }.build()
         try {

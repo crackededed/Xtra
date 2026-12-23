@@ -2,6 +2,7 @@ package com.github.andreyasadchy.xtra.ui.drops
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.andreyasadchy.xtra.model.gql.drops.DropClaimResult
 import com.github.andreyasadchy.xtra.model.gql.drops.DropsInventory
 import com.github.andreyasadchy.xtra.model.ui.Drop
 import com.github.andreyasadchy.xtra.model.ui.DropCampaign
@@ -37,6 +38,7 @@ class DropsViewModel @Inject constructor(
         data object IntegrityCheck : Event
         data class Claimed(val name: String) : Event
         data class ClaimFailed(val name: String) : Event
+        data class LinkFirst(val name: String) : Event
     }
 
     private val _state = MutableStateFlow(State())
@@ -83,33 +85,51 @@ class DropsViewModel @Inject constructor(
         if (claimId in _state.value.claiming || claimId in claimed) return
         _state.update { it.copy(claiming = it.claiming + claimId) }
         viewModelScope.launch {
-            val done = try {
+            var result = try {
                 repository.claim(headers, claimId)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // Twitch's answer didn't arrive. The reload shows whether the claim went through.
-                false
+                DropClaimResult.FAILED
             }
-            if (done) claimed += claimId
+            if (result == DropClaimResult.NOT_LINKED && awarded(networkLibrary, headers, drop.id)) {
+                result = DropClaimResult.CLAIMED
+            }
+            if (result == DropClaimResult.CLAIMED) claimed += claimId
             _state.update {
                 it.copy(
                     claiming = it.claiming - claimId,
                     campaigns = it.campaigns?.let { campaigns -> markClaimed(campaigns, claimed) },
                 )
             }
-            _events.send(if (done) Event.Claimed(drop.name) else Event.ClaimFailed(drop.name))
+            _events.send(
+                when (result) {
+                    DropClaimResult.CLAIMED -> Event.Claimed(drop.name)
+                    DropClaimResult.NOT_LINKED -> Event.LinkFirst(drop.name)
+                    DropClaimResult.FAILED -> Event.ClaimFailed(drop.name)
+                }
+            )
             loadJob?.cancel()
             load(networkLibrary, headers)
         }
+    }
+
+    private suspend fun awarded(networkLibrary: String?, headers: Map<String, String>, dropId: String): Boolean = try {
+        (repository.load(networkLibrary, headers) as? DropsInventory.Loaded)?.campaigns.orEmpty()
+            .any { campaign -> campaign.drops.any { it.id == dropId && it.claimed } }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     internal companion object {
         /** Twitch keeps listing ended campaigns. Only a reward still waiting there is worth showing. */
         fun shown(campaigns: List<DropCampaign>, claimed: Set<String>, now: Long): List<DropCampaign> =
             markClaimed(campaigns, claimed)
-                .filter { it.claimable || !it.ended(now) }
-                .sortedWith(compareByDescending<DropCampaign> { it.claimable }.thenBy { it.endsAt ?: Long.MAX_VALUE }.thenBy { it.name })
+                .filter { it.waiting || !it.ended(now) }
+                .sortedWith(compareByDescending<DropCampaign> { it.waiting }.thenBy { it.endsAt ?: Long.MAX_VALUE }.thenBy { it.name })
 
         fun markClaimed(campaigns: List<DropCampaign>, claimed: Set<String>): List<DropCampaign> = campaigns.map { campaign ->
             campaign.copy(drops = campaign.drops.map { if (it.claimId in claimed) it.copy(claimed = true) else it })

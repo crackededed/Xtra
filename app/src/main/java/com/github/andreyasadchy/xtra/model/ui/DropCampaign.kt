@@ -11,7 +11,8 @@ data class DropCampaign(
     val linkUrl: String?,
     val drops: List<Drop>,
 ) {
-    val claimable: Boolean get() = drops.any { it.claimable }
+    /** A reward is earned and not claimed, even if claiming it needs a linked account first. */
+    val waiting: Boolean get() = drops.any { it.earned }
 
     fun ended(now: Long): Boolean = endsAt != null && endsAt <= now
 }
@@ -27,9 +28,13 @@ data class Drop(
     /** False until an earlier reward of the campaign is claimed. */
     val unlocked: Boolean,
     val claimed: Boolean,
+    /** Twitch only gives this reward to a linked game account, and none is linked. */
+    val needsLink: Boolean,
     /** Names the earned reward when claiming it. Twitch sends it once the reward is earned. */
     val claimId: String?,
 ) {
-    val claimable: Boolean
+    val earned: Boolean
         get() = !claimed && !claimId.isNullOrBlank() && watchedMinutes >= requiredMinutes
+
+    val claimable: Boolean get() = earned && !needsLink
 }

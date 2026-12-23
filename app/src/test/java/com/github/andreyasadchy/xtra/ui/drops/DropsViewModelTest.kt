@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.drops
 
+import com.github.andreyasadchy.xtra.model.gql.drops.DropClaimResult
 import com.github.andreyasadchy.xtra.model.gql.drops.DropsInventory
 import com.github.andreyasadchy.xtra.model.ui.Drop
 import com.github.andreyasadchy.xtra.model.ui.DropCampaign
@@ -38,8 +39,8 @@ class DropsViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun drop(id: String, watched: Int = 5, claimId: String? = null) =
-        Drop(id, id, null, watched, 60, 0, unlocked = true, claimed = false, claimId = claimId)
+    private fun drop(id: String, watched: Int = 5, claimId: String? = null, needsLink: Boolean = false) =
+        Drop(id, id, null, watched, 60, 0, unlocked = true, claimed = false, needsLink = needsLink, claimId = claimId)
 
     private fun campaign(id: String, endsAt: Long? = Long.MAX_VALUE, vararg drops: Drop) =
         DropCampaign(id, id, null, null, endsAt, null, drops.toList())
@@ -54,7 +55,7 @@ class DropsViewModelTest {
                 campaign("later", 300, drop("a")),
                 campaign("sooner", 200, drop("b")),
                 campaign("ended", 50, drop("c")),
-                campaign("ended with reward", 60, earned),
+                campaign("ended with reward", 60, earned.copy(needsLink = true)),
             ),
             claimed = emptySet(), now = 100,
         )
@@ -63,14 +64,14 @@ class DropsViewModelTest {
 
     @Test fun `a claim is sent once and a late list can't offer it again`() = runTest {
         answer(campaign("c", drops = arrayOf(earned)))
-        val gate = CompletableDeferred<Boolean>()
+        val gate = CompletableDeferred<DropClaimResult>()
         whenever(repository.claim(any(), any())).doSuspendableAnswer { gate.await() }
         val viewModel = DropsViewModel(repository)
         viewModel.load(null, emptyMap())
         viewModel.claim(null, emptyMap(), earned)
         viewModel.claim(null, emptyMap(), earned)
         assertEquals(setOf("claim"), viewModel.state.value.claiming)
-        gate.complete(true)
+        gate.complete(DropClaimResult.CLAIMED)
         assertEquals(DropsViewModel.Event.Claimed("earned"), viewModel.events.first())
         verify(repository, times(1)).claim(any(), any())
         // The reload after the claim still answered with the unclaimed reward.
@@ -88,8 +89,23 @@ class DropsViewModelTest {
         viewModel.load(null, emptyMap())
         viewModel.claim(null, emptyMap(), earned)
         assertEquals(DropsViewModel.Event.ClaimFailed("earned"), viewModel.events.first())
-        assertTrue(viewModel.state.value.campaigns!!.single().claimable)
+        assertTrue(viewModel.state.value.campaigns!!.single().drops.single().claimable)
         verify(repository, times(2)).load(anyOrNull(), any())
+    }
+
+    @Test fun `an accepted claim without a linked account counts only when the inventory agrees`() = runTest {
+        answer(campaign("c", drops = arrayOf(earned)))
+        whenever(repository.claim(any(), any())).doReturn(DropClaimResult.NOT_LINKED)
+        val viewModel = DropsViewModel(repository)
+        viewModel.load(null, emptyMap())
+        viewModel.claim(null, emptyMap(), earned)
+        assertEquals(DropsViewModel.Event.LinkFirst("earned"), viewModel.events.first())
+        assertFalse(viewModel.state.value.campaigns!!.single().drops.single().claimed)
+
+        answer(campaign("c", drops = arrayOf(earned.copy(claimed = true))))
+        viewModel.claim(null, emptyMap(), earned)
+        assertEquals(DropsViewModel.Event.Claimed("earned"), viewModel.events.first())
+        assertTrue(viewModel.state.value.campaigns!!.single().drops.single().claimed)
     }
 
     @Test fun `nothing is claimed by loading, or for an unfinished reward`() = runTest {
@@ -97,6 +113,7 @@ class DropsViewModelTest {
         val viewModel = DropsViewModel(repository)
         viewModel.load(null, emptyMap())
         viewModel.claim(null, emptyMap(), drop("unfinished", claimId = "x"))
+        viewModel.claim(null, emptyMap(), earned.copy(needsLink = true))
         verify(repository, never()).claim(any(), any())
     }
 

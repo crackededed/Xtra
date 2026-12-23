@@ -1114,7 +1114,9 @@
     <string name="drops_claiming_reward" tools:ignore="MissingTranslation">Claiming %1$s</string>
     <string name="drops_claim_done" tools:ignore="MissingTranslation">Claimed: %1$s</string>
     <string name="drops_claim_failed" tools:ignore="MissingTranslation">Twitch didn\'t confirm the claim for %1$s. Try again.</string>
-    <string name="drops_link_note" tools:ignore="MissingTranslation">Some rewards only arrive after you link your game account.</string>
+    <string name="drops_claim_link_first" tools:ignore="MissingTranslation">Twitch didn\'t give you %1$s yet. Link your game account, then claim it again.</string>
+    <string name="drops_earned_link" tools:ignore="MissingTranslation">Earned. Link your game account to claim it.</string>
+    <string name="drops_link_note" tools:ignore="MissingTranslation">You can only claim some rewards after you link your game account.</string>
     <string name="drops_link" tools:ignore="MissingTranslation">Link account</string>
     <plurals name="drops_subs" tools:ignore="MissingTranslation">
         <item quantity="one">Subscribe or gift %1$d sub</item>

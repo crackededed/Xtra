@@ -124,6 +124,7 @@ class DropsFragment : Fragment(R.layout.fragment_drops), Scrollable, IntegrityDi
                 return
             }
             is DropsViewModel.Event.Claimed -> getString(R.string.drops_claim_done, event.name)
+            is DropsViewModel.Event.LinkFirst -> getString(R.string.drops_claim_link_first, event.name)
             is DropsViewModel.Event.ClaimFailed -> getString(R.string.drops_claim_failed, event.name)
         }
         Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
