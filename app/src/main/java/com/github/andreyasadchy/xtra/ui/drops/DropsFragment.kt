@@ -105,6 +105,8 @@ class DropsFragment : Fragment(R.layout.fragment_drops), Scrollable, IntegrityDi
                 state.problem == DropsViewModel.Problem.UNAVAILABLE -> R.string.drops_unavailable
                 else -> null
             }
+            // The minutes on screen are old when the last update failed.
+            staleNote.isVisible = state.problem == DropsViewModel.Problem.UNAVAILABLE && !state.campaigns.isNullOrEmpty()
             message.isVisible = text != null
             text?.let(message::setText)
         }
@@ -121,7 +123,6 @@ class DropsFragment : Fragment(R.layout.fragment_drops), Scrollable, IntegrityDi
                 }
                 return
             }
-            DropsViewModel.Event.RefreshFailed -> getString(R.string.drops_unavailable)
             is DropsViewModel.Event.Claimed -> getString(R.string.drops_claim_done, event.name)
             is DropsViewModel.Event.ClaimFailed -> getString(R.string.drops_claim_failed, event.name)
         }

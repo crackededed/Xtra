@@ -100,15 +100,19 @@ class DropsViewModelTest {
         verify(repository, never()).claim(any(), any())
     }
 
-    @Test fun `a failed reload keeps the list, a rejected sign-in clears it`() = runTest {
+    @Test fun `a failed reload keeps the list and says so, a rejected sign-in clears it`() = runTest {
         answer(campaign("c", drops = arrayOf(drop("a"))))
         val viewModel = DropsViewModel(repository)
         viewModel.load(null, emptyMap())
         whenever(repository.load(anyOrNull(), any())).doSuspendableAnswer { throw IOException() }
-        viewModel.load(null, emptyMap(), byUser = true)
-        assertEquals(DropsViewModel.Event.RefreshFailed, viewModel.events.first())
+        viewModel.load(null, emptyMap())
+        assertEquals(DropsViewModel.Problem.UNAVAILABLE, viewModel.state.value.problem)
         assertEquals("c", viewModel.state.value.campaigns!!.single().id)
         assertFalse(viewModel.state.value.loading)
+        answer(campaign("c", drops = arrayOf(drop("a", watched = 6))))
+        viewModel.load(null, emptyMap())
+        assertNull(viewModel.state.value.problem)
+        assertEquals(6, viewModel.state.value.campaigns!!.single().drops.single().watchedMinutes)
         whenever(repository.load(anyOrNull(), any())).doReturn(DropsInventory.SignedOut)
         viewModel.load(null, emptyMap())
         assertNull(viewModel.state.value.campaigns)

@@ -22,6 +22,18 @@
             app:menu="@menu/drops_menu"
             app:title="@string/drops" />
 
+        <TextView
+            android:id="@+id/staleNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:paddingHorizontal="@dimen/stats_page_padding"
+            android:paddingBottom="8dp"
+            android:text="@string/drops_stale"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorError"
+            android:visibility="gone" />
+
     </com.google.android.material.appbar.AppBarLayout>
 
     <com.github.andreyasadchy.xtra.ui.view.CustomSwipeRefreshLayout

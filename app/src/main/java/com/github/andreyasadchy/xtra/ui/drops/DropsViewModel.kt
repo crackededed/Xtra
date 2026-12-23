@@ -35,7 +35,6 @@ class DropsViewModel @Inject constructor(
 
     sealed interface Event {
         data object IntegrityCheck : Event
-        data object RefreshFailed : Event
         data class Claimed(val name: String) : Event
         data class ClaimFailed(val name: String) : Event
     }
@@ -51,7 +50,7 @@ class DropsViewModel @Inject constructor(
     // Twitch's list can lag behind a claim, and must not offer the same reward again.
     private val claimed = mutableSetOf<String>()
 
-    /** Loads the campaigns. [byUser] says when a failed reload replaces nothing on screen but was asked for. */
+    /** Loads the campaigns, keeping the last ones when Twitch can't be reached. [byUser] restarts a load under way. */
     fun load(networkLibrary: String?, headers: Map<String, String>, byUser: Boolean = false) {
         if (loadJob?.isActive == true && !byUser) return
         loadJob?.cancel()
@@ -73,8 +72,6 @@ class DropsViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, problem = Problem.UNAVAILABLE) }
                     if (inventory == DropsInventory.IntegrityCheck) {
                         _events.send(Event.IntegrityCheck)
-                    } else if (byUser && _state.value.campaigns != null) {
-                        _events.send(Event.RefreshFailed)
                     }
                 }
             }
