@@ -31,7 +31,7 @@
 
 **ThystTV** is a third-party Twitch client for Android. It is based on [Xtra](https://github.com/crackededed/Xtra), with ThystTV-specific work aimed at making the viewing experience cleaner, faster, and more comfortable on phones, tablets, and large displays.
 
-**[ThystTV 1.8.2](docs/release-notes/1.8.2.md)** fixes animated 7TV name paints covering usernames in chat, adds optional alternating backgrounds for live chat and VoD replay, and explains the Twitch player type settings. [Download the latest official signed APK](https://github.com/tzii/ThystTV/releases/latest).
+**[ThystTV 1.9.0](docs/release-notes/1.9.0.md)** rewinds chat together with a live stream, shows your Twitch Drops progress, pins and sorts the channels you follow, and lets you filter or delay live chat. [Download the latest official signed APK](https://github.com/tzii/ThystTV/releases/latest).
 
 > ThystTV is a fork of Xtra. A lot of credit goes to the Xtra project for the foundation this app builds on.
 
@@ -110,6 +110,7 @@ Floating chat keeps chat on screen during full-screen playback, so the video doe
 - Pinch between Fit and Fill; enable extended zoom to magnify further and drag the picture.
 - Rewind through the broadcast's recording, including **Watch last 3 minutes**, then return with Go live.
 - Optional **local rewind buffer** for streams without a recording: 250 MB–2 GB, default player only, at least 1 GB free storage. It keeps video from the current viewing session and clears shortly after leaving. Rewinding shows the chat from that moment.
+- Muted parts of a VoD marked in red on the seek bar, and labeled chapters.
 - Exact quality picks by resolution, frame rate, codec and bitrate, including a metered Wi-Fi default. Quality, Speed, Stream volume and More use consistent overlays.
 - A 16:9 mini-player, background audio, and optional read-only live chat below portrait PiP video.
 
@@ -123,7 +124,10 @@ Floating chat keeps chat on screen during full-screen playback, so the video doe
 ### Chat and notifications
 
 - Floating chat over full-screen video in Clear, Shade or Solid: drag it anywhere and resize it from the corner, with its size and spot remembered per channel; third-party emotes and chat replay remain available.
+- Hide chat by username, word or phrase, or delay live chat by up to 30 seconds. Both start off.
 - Redeem custom Channel Points rewards after an explicit confirmation.
+- Follow your **Twitch Drops** progress and claim earned rewards yourself. Most game rewards need a linked game account.
+- Pin channels in Following, or sort by the ones you watch most in ThystTV.
 - Live notifications respect per-channel settings and avoid repeat alerts.
 - Poll and prediction timers account for time spent asleep, and event cards survive chat screen rebuilds.
 

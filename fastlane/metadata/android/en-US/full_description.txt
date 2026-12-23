@@ -5,10 +5,12 @@ What ThystTV adds on top of the base client:
 * Floating chat overlay for full-screen viewing — keep chat visible without a cramped split layout
 * Gesture-based playback controls for seeking, playback speed, brightness, and volume
 * Reachable quality and speed controls, exact quality selection, free pinch zoom and duration-aware VoD scrubbing
-* Live rewind through the stream's recording, with replay chat and a Go live action
+* Live rewind through the stream's recording or an optional local buffer, with replay chat and a Go live action
 * Optional spoiler-free VoDs that hide lengths and watched progress
 * A half-folded layout for supported foldables, including chat keyboard adjustments
 * Custom Channel Points rewards from chat, with explicit redemption confirmation
+* Twitch Drops progress, with rewards claimed only when you press the button
+* Pinned followed channels, chat filters and an optional live chat delay
 * Local watch-history and screen-time stats: category breakdowns, viewing patterns, favorite channels — all stored only on your device
 * Layouts tuned for phones, tablets, and wide screens
 * Organized Settings and rendered changelogs; the APK from GitHub Releases (also what Obtainium installs) adds optional in-app update checks, off by default

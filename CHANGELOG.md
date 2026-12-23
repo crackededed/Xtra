@@ -4,13 +4,33 @@ All notable changes to ThystTV should be documented here.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-23
+
 ### Added
+- Rewinding with the **Local rewind buffer** shows the channel's chat of that moment and follows seeking, pause and speed. Deleted messages and messages from banned viewers are left out.
+- A **Drops** page in the three-dot menu for signed-in viewers: progress for each reward, a manual Claim button and a link to connect the game account. Nothing is claimed automatically, and ThystTV reports no watch time for it.
+- Pinned channels at the top of Following → Channels, stored on the device for each account.
+- **Most watched by me** sorting in Following → Live and Following → Channels, from the local viewing statistics. Following → Live has a sort bar.
+- Settings → Chat → Messages can hide chat by username, or by word or phrase, and can delay live chat by 0 to 30 seconds. All three start off.
+- **Allow upside-down portrait** in Settings → UI, off by default.
 - The VoD seek bar marks the parts Twitch muted in red.
 
+### Changed
+- The Chapters button in the VoD player has a visible label and a larger touch target.
+- Lists leave room below their last item while the mini-player covers a bottom corner. With free positioning off, flinging the mini-player down closes it.
+- The playlist proxy setting says what the provider receives before it is turned on. An HTTP proxy configured for media playlists is used only during a detected ad break, and playback retries directly if the proxy fails.
+
 ### Fixed
+- With **Keep casting after exit** on, ending the session from the receiver or the system Cast controls no longer starts playback on the phone.
+- A prediction Twitch didn't confirm stays locked to its amount when a retry is refused for the balance or the maximum.
+- Recent chat loads once per channel, loads again after a connection lost while loading, and no longer shows the previous channel's history after a switch.
+- Leaving fullscreen no longer changes the orientation of another stream opened during the minimize animation.
 - Older clips no longer crash the app when the saved or default quality isn't one of the clip's own qualities.
 - Tapping the title in the player opens the whole title instead of a message that Android cut to two lines. It now also works on VoDs and clips, and long titles no longer shrink to tiny text.
 - VoD chat continues after a failed request instead of stopping until you seek, and chat keeps following when you rewind a live stream through its recording.
+
+### Release metadata
+- Version 1.9.0 uses version code 25 and keeps database version 36. See the [release notes](docs/release-notes/1.9.0.md) for limitations and upgrade guidance.
 
 ## [1.8.2] - 2026-12-20
 
