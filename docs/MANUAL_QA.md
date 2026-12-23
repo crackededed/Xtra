@@ -15,6 +15,33 @@ Agents should mark **Required** when a human should test an area. Mark **Complet
 
 ## Checklist
 
+### 1.9.0 signed upgrade
+
+Emulators covered much of 1.9 with debug builds. These still need a person, on the exact
+signed candidate where possible. The sections named here have the full steps.
+
+- [ ] Record the frozen SHA, workflow run, APK checksum and device. Install the exact
+  signed full APK (25) over official 1.8.2 (24). Accounts, local progress, bookmarks,
+  downloads, chat settings and statistics survive. The chat filters, chat delay and
+  upside-down portrait start off, and rotation behaves as before.
+- [ ] Cold-start signed in and offline. Check Saved, Bookmarks and Downloads, reconnect
+  and retry. Check updater discovery, changelog, cancel and install.
+- [ ] Phone player pass: live and VoD playback, stream switching, minimize/restore,
+  close/reopen, PiP, background, speed, quality, gestures and floating chat.
+- [ ] Local rewind buffer on a real phone, with PiP, background and floating chat. Signed
+  in, send a message while rewound.
+- [ ] Live chat delay signed in: own messages appear at once, and a message removed by a
+  moderator while it waits never shows. Local chat filters in a busy channel.
+- [ ] Following signed in with more than 100 follows: "Most watched by me" and pins. On
+  Android TV, reach and use the sort bar in Following → Live.
+- [ ] Drops on phone, tablet and TV. With a linked game account, claim one earned reward,
+  restart the app and check it stays Claimed. **No successful claim has been tested yet.**
+- [ ] Receiver stop after leaving ThystTV, on a physical Cast receiver.
+- [ ] Prediction retries after a balance refusal, and the HTTP media-playlist proxy during
+  a real ad break.
+- [ ] Older clips, muted VoD parts, long titles, VoD chapters, reverse portrait and the
+  mini-player on a real phone.
+
 ### 1.8.2 signed upgrade
 
 - [ ] Record the frozen SHA, workflow run, APK checksum and device. Install

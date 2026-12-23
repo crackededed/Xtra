@@ -1,3 +1,47 @@
+# ThystTV 1.9.0
+
+Rewind a live stream and its chat rewinds with it, even when the broadcast has no recording. You can also follow your Twitch Drops, keep your favorite channels at the top of Following, and hide chat you don't want to read.
+
+## Live rewind and VoDs
+
+- With **Settings → Player → Live → Local rewind buffer** on, rewinding shows the chat of that moment. Chat follows when you seek, pause or change speed, and **Go live** brings back live chat. The buffer needs the default player and at least 1 GB of free storage, and is used when the broadcast has no recording.
+- The VoD seek bar marks the parts Twitch muted in red. **Chapters** in the player now has a label.
+- Tapping the title in the player shows the whole title, also on VoDs and clips. Long titles no longer shrink to tiny text.
+- VoD chat continues after a failed request, and keeps following when you rewind a live stream through its recording.
+- Older clips no longer crash the app when your saved quality isn't one of the clip's own qualities.
+
+## Drops
+
+- When you're signed in, open **Drops** from the three-dot menu on Games, Popular, Following, Saved or Stats. It shows each reward's progress and when the campaign ends. Watching a channel with Drops in ThystTV counts toward them.
+- Press **Claim** when a reward is earned. ThystTV never claims one by itself.
+- Most game rewards can only be claimed after you link your game account, and **Link account** opens that page in your browser. Drops use Twitch's private API, which can change.
+
+## Following
+
+- Pin channels to the top of **Following → Channels**. Each account on this device keeps its own pins.
+- Sort Live and Channels by **Most watched by me**, based on the viewing time ThystTV keeps on your device.
+
+## Chat
+
+- **Settings → Chat → Messages** has three new options, all off to start with: hide chat from users, hide chat by word or phrase, and **Delay live chat** by up to 30 seconds so it doesn't spoil the video. Your own messages still appear at once.
+- Recent chat loads again if the connection drops while it is loading, and no longer loads twice.
+- When Twitch doesn't confirm a prediction, a retry stays locked to the same amount, so your points aren't spent twice.
+
+## Mini-player, casting and settings
+
+- The last item in a list can scroll clear of the mini-player. With free positioning off, fling the mini-player down to close it.
+- With **Keep casting after exit** on, ending the session from the TV no longer starts the stream on your phone.
+- **Settings → UI → Allow upside-down portrait** turns the app over with your phone. It starts off.
+- Before you turn on the playlist proxy, its setting now says what the provider receives. If you set up an HTTP proxy for ads, live streams use it only during a detected ad break and go direct again afterwards.
+
+## Upgrading
+
+Version 1.9.0 uses version code 25 and database version 36, unchanged from 1.8.2. Install the signed full APK over the official 1.8.2 release to keep your data. Debug builds install separately.
+
+The GitHub release includes Google Cast, chat translation and the in-app updater. The separate FOSS build for F-Droid leaves out Google libraries and the updater. New text may appear in English until translations are available.
+
+See the [APK verification guide](https://github.com/tzii/ThystTV/blob/master/docs/APK_VERIFICATION.md) for checksum and signing certificate verification.
+
 # ThystTV 1.8.2
 
 Busy chat is easier to follow with optional alternating backgrounds, and animated 7TV name paints now clip cleanly to the username letters. Turn on **Settings → Chat → Appearance → Alternating chat backgrounds** to lightly shade every other message in live chat and VoD replay.

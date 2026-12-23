@@ -1,5 +1,25 @@
 # Roadmap
 
+## 1.9.0 / code 25
+
+- Chat that rewinds together with a live stream from the local rewind buffer, and
+  replay chat that keeps going after failed requests and on growing recordings.
+- A Drops page with progress and manual claims.
+- Pinned followed channels and "Most watched by me" sorting.
+- Local chat filters and an optional live chat delay.
+- Muted VoD parts on the seek bar, labeled chapters, readable long titles and a crash
+  fix for older clips.
+- Mini-player list clearance and fling to close, a silent phone after a kept Cast
+  session ends, upside-down portrait, and a clearer, ad-break-only proxy path.
+
+The upgrade baseline is 1.8.2. Database version 36 stays unchanged. See
+[release notes](release-notes/1.9.0.md) and [signed upgrade checks](MANUAL_QA.md).
+
+After 1.9: resume a VoD by itself after a lost connection stops it, release two chat
+and channel adapters that outlive their views (reported by LeakCanary), and look into a
+VoD playlist that only covers 30 seconds once one can be captured. Swapping the stream
+during ads stays out of scope.
+
 ## 1.8.2 / code 24 (published December 20, 2026)
 
 - Fixed animated 7TV name paints covering usernames and adjacent message text (#168).
