@@ -32,6 +32,7 @@ import com.github.andreyasadchy.xtra.model.stats.WatchStreak
 import com.github.andreyasadchy.xtra.ui.adaptive.AdaptiveWindowInfo
 import com.github.andreyasadchy.xtra.ui.adaptive.WidthTier
 import com.github.andreyasadchy.xtra.ui.common.Scrollable
+import com.github.andreyasadchy.xtra.ui.drops.setUpDropsItem
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.ui.settings.SettingsActivity
@@ -163,6 +164,7 @@ class StatsFragment : Fragment(R.layout.fragment_stats), Scrollable {
 
         with(binding) {
             toolbar.setupWithNavController(navController, appBarConfiguration)
+            toolbar.setUpDropsItem(navController)
             toolbar.menu.findItem(R.id.login).title = if (isLoggedIn) getString(R.string.log_out) else getString(R.string.log_in)
             toolbar.setOnMenuItemClickListener { menuItem ->
                 when (menuItem.itemId) {

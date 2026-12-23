@@ -81,6 +81,7 @@ import com.github.andreyasadchy.xtra.model.gql.chat.VipsResponse
 import com.github.andreyasadchy.xtra.model.gql.clip.ClipDataResponse
 import com.github.andreyasadchy.xtra.model.gql.clip.ClipUrlsResponse
 import com.github.andreyasadchy.xtra.model.gql.clip.ClipVideoResponse
+import com.github.andreyasadchy.xtra.model.gql.drops.DropsInventoryResponse
 import com.github.andreyasadchy.xtra.model.gql.followed.FollowedChannelsResponse
 import com.github.andreyasadchy.xtra.model.gql.followed.FollowedGamesResponse
 import com.github.andreyasadchy.xtra.model.gql.followed.FollowedStreamsResponse
@@ -1415,6 +1416,23 @@ class GraphQLRepository @Inject constructor(
             }
         }.toString()
         json.decodeFromString(sendPersistedQuery(networkLibrary, headers, body, okHttpClient.withoutRewardLogging()))
+    }
+
+    /** The campaigns the viewer has started. Not logged: the answer names claimable rewards. */
+    suspend fun loadDropsInventory(networkLibrary: String?, headers: Map<String, String>): DropsInventoryResponse = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            putJsonObject("extensions") {
+                putJsonObject("persistedQuery") {
+                    put("sha256Hash", "8337eb8541b314040b0edde0c09c5c7a2783ba1960aa9edfbf3bac16d0fec404")
+                    put("version", 1)
+                }
+            }
+            put("operationName", "Inventory")
+            putJsonObject("variables") {
+                put("fetchRewardCampaigns", false)
+            }
+        }.toString()
+        json.decodeFromString<DropsInventoryResponse>(sendPersistedQuery(networkLibrary, headers, body, okHttpClient.withoutRewardLogging()))
     }
 
     suspend fun loadClaimPoints(networkLibrary: String?, headers: Map<String, String>, channelId: String?, claimId: String?): ErrorResponse = withContext(Dispatchers.IO) {

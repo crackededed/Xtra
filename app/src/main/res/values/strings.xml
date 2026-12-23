@@ -1098,4 +1098,25 @@
     <string name="vod_resume_prompt_dismiss" tools:ignore="MissingTranslation">Dismiss</string>
     <string name="tv_continue_watching" tools:ignore="MissingTranslation">Continue watching your last video</string>
     <string name="tv_resume_failed" tools:ignore="MissingTranslation">Could not resume this video. Check your connection or try another video.</string>
+    <string name="drops" tools:ignore="MissingTranslation">Drops</string>
+    <string name="drops_empty" tools:ignore="MissingTranslation">No Drops in progress. Watch a live channel with Drops turned on, and your progress shows here.</string>
+    <string name="drops_signed_out" tools:ignore="MissingTranslation">Twitch didn\'t accept your sign-in. Log out, then log in again to see your Drops.</string>
+    <string name="drops_unavailable" tools:ignore="MissingTranslation">Couldn\'t load your Drops. Check your connection and try again.</string>
+    <string name="drops_ends" tools:ignore="MissingTranslation">Ends %1$s</string>
+    <string name="drops_ended" tools:ignore="MissingTranslation">Ended. You can still claim what you earned.</string>
+    <string name="drops_minutes" tools:ignore="MissingTranslation">%1$d of %2$d min</string>
+    <string name="drops_locked" tools:ignore="MissingTranslation">Claim the earlier reward first</string>
+    <string name="drops_claimed" tools:ignore="MissingTranslation">Claimed</string>
+    <string name="drops_claim" tools:ignore="MissingTranslation">Claim</string>
+    <string name="drops_claiming" tools:ignore="MissingTranslation">Claiming…</string>
+    <string name="drops_claim_reward" tools:ignore="MissingTranslation">Claim %1$s</string>
+    <string name="drops_claiming_reward" tools:ignore="MissingTranslation">Claiming %1$s</string>
+    <string name="drops_claim_done" tools:ignore="MissingTranslation">Claimed: %1$s</string>
+    <string name="drops_claim_failed" tools:ignore="MissingTranslation">Twitch didn\'t confirm the claim for %1$s. Try again.</string>
+    <string name="drops_link_note" tools:ignore="MissingTranslation">Some rewards only arrive after you link your game account.</string>
+    <string name="drops_link" tools:ignore="MissingTranslation">Link account</string>
+    <plurals name="drops_subs" tools:ignore="MissingTranslation">
+        <item quantity="one">Subscribe or gift %1$d sub</item>
+        <item quantity="other">Subscribe or gift %1$d subs</item>
+    </plurals>
 </resources>

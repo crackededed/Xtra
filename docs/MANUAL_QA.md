@@ -846,6 +846,14 @@ behavior remain unverified; emulator results are recorded separately in
 - [ ] In Following → Live and Following → Channels, sort by "Most watched by me". The channels watched longest in ThystTV come first and pins stay on top in Channels. Save as default, restart and check both tabs keep their own choice.
 - [ ] With more than 100 followed channels, check that a favorite from the end of the list is at the top. Switch tabs, then leave the app and return: the bar names the sort of the tab on screen.
 
+### Drops progress and claims
+
+- [ ] Signed in, open the three-dot menu on Games, Popular, Following, Saved and Stats: Drops is there. Signed out it is not.
+- [ ] Watch a live channel with Drops for a few minutes, minimize it and open Drops. The campaign shows its rewards, and the minutes go up while the page is open.
+- [ ] Finish a reward and press Claim. It turns to Claimed, stays so after a refresh, and twitch.tv/drops/inventory agrees. Nothing is claimed without the button.
+- [ ] A campaign whose game account isn't linked says so, and Link account opens the browser.
+- [ ] Offline, the page says it couldn't load; back online, Refresh fills it. Check light and dark, large text, a tablet or unfolded foldable, and D-pad movement through every reward on TV.
+
 ### Following view cleanup
 
 - [ ] Open available Following tabs, leave and return repeatedly, then rotate or

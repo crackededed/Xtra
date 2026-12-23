@@ -207,4 +207,11 @@
     <fragment
         android:id="@+id/statsFragment"
         android:name="com.github.andreyasadchy.xtra.ui.stats.StatsFragment" />
+    <fragment
+        android:id="@+id/dropsFragment"
+        android:name="com.github.andreyasadchy.xtra.ui.drops.DropsFragment" />
+    <action
+        android:id="@+id/action_global_dropsFragment"
+        app:destination="@id/dropsFragment"
+        app:launchSingleTop="true" />
 </navigation>
