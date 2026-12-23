@@ -9,6 +9,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -99,13 +102,55 @@ class DropsViewModelTest {
         val viewModel = DropsViewModel(repository)
         viewModel.load(null, emptyMap())
         viewModel.claim(null, emptyMap(), earned)
-        assertEquals(DropsViewModel.Event.LinkFirst("earned"), viewModel.events.first())
+        assertEquals(DropsViewModel.Event.NotGiven("earned"), viewModel.events.first())
         assertFalse(viewModel.state.value.campaigns!!.single().drops.single().claimed)
 
         answer(campaign("c", drops = arrayOf(earned.copy(claimed = true))))
         viewModel.claim(null, emptyMap(), earned)
         assertEquals(DropsViewModel.Event.Claimed("earned"), viewModel.events.first())
         assertTrue(viewModel.state.value.campaigns!!.single().drops.single().claimed)
+    }
+
+    @Test fun `a badge that shows up late still counts as claimed`() = runTest {
+        var loads = 0
+        whenever(repository.load(anyOrNull(), any())).doSuspendableAnswer {
+            // The first load, then the look right after the claim, still list it as unclaimed.
+            DropsInventory.Loaded(listOf(campaign("c", drops = arrayOf(earned.copy(claimed = ++loads > 2)))))
+        }
+        whenever(repository.claim(any(), any())).doReturn(DropClaimResult.NOT_LINKED)
+        val viewModel = DropsViewModel(repository)
+        viewModel.load(null, emptyMap())
+        viewModel.claim(null, emptyMap(), earned)
+        assertEquals(DropsViewModel.Event.Claimed("earned"), viewModel.events.first())
+    }
+
+    @Test fun `a claim that needs an integrity check asks for it and keeps the button`() = runTest {
+        answer(campaign("c", drops = arrayOf(earned)))
+        whenever(repository.claim(any(), any())).doReturn(DropClaimResult.INTEGRITY)
+        val viewModel = DropsViewModel(repository)
+        viewModel.load(null, emptyMap())
+        viewModel.claim(null, emptyMap(), earned)
+        assertEquals(
+            listOf(DropsViewModel.Event.ClaimFailed("earned"), DropsViewModel.Event.IntegrityCheck),
+            viewModel.events.take(2).toList(),
+        )
+        assertTrue(viewModel.state.value.campaigns!!.single().drops.single().claimable)
+    }
+
+    @Test fun `the integrity check is asked once until a load works or the viewer refreshes`() = runTest {
+        whenever(repository.load(anyOrNull(), any())).doReturn(DropsInventory.IntegrityCheck)
+        val viewModel = DropsViewModel(repository)
+        val events = mutableListOf<DropsViewModel.Event>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+        repeat(3) { viewModel.load(null, emptyMap()) }
+        assertEquals(1, events.size)
+        viewModel.load(null, emptyMap(), byUser = true)
+        assertEquals(2, events.size)
+        answer()
+        viewModel.load(null, emptyMap())
+        whenever(repository.load(anyOrNull(), any())).doReturn(DropsInventory.IntegrityCheck)
+        repeat(2) { viewModel.load(null, emptyMap()) }
+        assertEquals(3, events.size)
     }
 
     @Test fun `nothing is claimed by loading, or for an unfinished reward`() = runTest {

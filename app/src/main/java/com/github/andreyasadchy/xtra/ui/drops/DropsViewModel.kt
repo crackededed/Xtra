@@ -11,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -38,7 +39,8 @@ class DropsViewModel @Inject constructor(
         data object IntegrityCheck : Event
         data class Claimed(val name: String) : Event
         data class ClaimFailed(val name: String) : Event
-        data class LinkFirst(val name: String) : Event
+        /** Twitch accepted the claim, but the inventory doesn't list the reward as claimed. */
+        data class NotGiven(val name: String) : Event
     }
 
     private val _state = MutableStateFlow(State())
@@ -52,9 +54,13 @@ class DropsViewModel @Inject constructor(
     // Twitch's list can lag behind a claim, and must not offer the same reward again.
     private val claimed = mutableSetOf<String>()
 
+    // The page reloads every minute, and must not bring back a check the viewer closed.
+    private var integrityAsked = false
+
     /** Loads the campaigns, keeping the last ones when Twitch can't be reached. [byUser] restarts a load under way. */
     fun load(networkLibrary: String?, headers: Map<String, String>, byUser: Boolean = false) {
         if (loadJob?.isActive == true && !byUser) return
+        if (byUser) integrityAsked = false
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
@@ -66,13 +72,17 @@ class DropsViewModel @Inject constructor(
                 DropsInventory.Unavailable
             }
             when (inventory) {
-                is DropsInventory.Loaded -> _state.update {
-                    it.copy(campaigns = shown(inventory.campaigns, claimed, System.currentTimeMillis()), loading = false, problem = null)
+                is DropsInventory.Loaded -> {
+                    integrityAsked = false
+                    _state.update {
+                        it.copy(campaigns = shown(inventory.campaigns, claimed, System.currentTimeMillis()), loading = false, problem = null)
+                    }
                 }
                 DropsInventory.SignedOut -> _state.update { it.copy(campaigns = null, loading = false, problem = Problem.SIGNED_OUT) }
                 DropsInventory.IntegrityCheck, DropsInventory.Unavailable -> {
                     _state.update { it.copy(loading = false, problem = Problem.UNAVAILABLE) }
-                    if (inventory == DropsInventory.IntegrityCheck) {
+                    if (inventory == DropsInventory.IntegrityCheck && !integrityAsked) {
+                        integrityAsked = true
                         _events.send(Event.IntegrityCheck)
                     }
                 }
@@ -106,16 +116,27 @@ class DropsViewModel @Inject constructor(
             _events.send(
                 when (result) {
                     DropClaimResult.CLAIMED -> Event.Claimed(drop.name)
-                    DropClaimResult.NOT_LINKED -> Event.LinkFirst(drop.name)
-                    DropClaimResult.FAILED -> Event.ClaimFailed(drop.name)
+                    DropClaimResult.NOT_LINKED -> Event.NotGiven(drop.name)
+                    DropClaimResult.INTEGRITY, DropClaimResult.FAILED -> Event.ClaimFailed(drop.name)
                 }
             )
+            if (result == DropClaimResult.INTEGRITY) {
+                integrityAsked = true
+                _events.send(Event.IntegrityCheck)
+            }
             loadJob?.cancel()
             load(networkLibrary, headers)
         }
     }
 
-    private suspend fun awarded(networkLibrary: String?, headers: Map<String, String>, dropId: String): Boolean = try {
+    /** Looks twice, because the list can lag behind the claim. */
+    private suspend fun awarded(networkLibrary: String?, headers: Map<String, String>, dropId: String): Boolean {
+        if (listedAsClaimed(networkLibrary, headers, dropId)) return true
+        delay(RECHECK_MILLIS)
+        return listedAsClaimed(networkLibrary, headers, dropId)
+    }
+
+    private suspend fun listedAsClaimed(networkLibrary: String?, headers: Map<String, String>, dropId: String): Boolean = try {
         (repository.load(networkLibrary, headers) as? DropsInventory.Loaded)?.campaigns.orEmpty()
             .any { campaign -> campaign.drops.any { it.id == dropId && it.claimed } }
     } catch (e: CancellationException) {
@@ -125,6 +146,8 @@ class DropsViewModel @Inject constructor(
     }
 
     internal companion object {
+        private const val RECHECK_MILLIS = 3_000L
+
         /** Twitch keeps listing ended campaigns. Only a reward still waiting there is worth showing. */
         fun shown(campaigns: List<DropCampaign>, claimed: Set<String>, now: Long): List<DropCampaign> =
             markClaimed(campaigns, claimed)

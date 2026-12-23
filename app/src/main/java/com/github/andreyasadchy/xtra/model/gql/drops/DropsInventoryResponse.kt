@@ -62,8 +62,9 @@ class DropsInventoryResponse(
 
     private fun Campaign.campaign(): DropCampaign? {
         val id = id?.takeIf { it.isNotBlank() } ?: return null
-        val linkUrl = accountLinkURL?.takeIf { self?.isAccountConnected == false && it.startsWith("https://", true) }
-        val drops = timeBasedDrops.orEmpty().mapNotNull { it?.drop(unlinked = linkUrl != null) }.takeIf { it.isNotEmpty() } ?: return null
+        val unlinked = self?.isAccountConnected == false
+        val linkUrl = accountLinkURL?.takeIf { unlinked && it.startsWith("https://", true) }
+        val drops = timeBasedDrops.orEmpty().mapNotNull { it?.drop(unlinked) }.takeIf { it.isNotEmpty() } ?: return null
         return DropCampaign(
             id = id,
             name = name?.trim()?.takeIf { it.isNotEmpty() } ?: game?.name.orEmpty(),

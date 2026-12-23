@@ -11,6 +11,7 @@ class ClaimDropResponse(val errors: List<Error>? = null, val data: Data? = null)
     fun result(): DropClaimResult {
         val payload = data?.claimDropRewards
         return when {
+            errors?.any { it.message == "failed integrity check" } == true -> DropClaimResult.INTEGRITY
             !errors.isNullOrEmpty() -> DropClaimResult.FAILED
             payload?.status == "DROP_INSTANCE_ALREADY_CLAIMED" -> DropClaimResult.CLAIMED
             payload?.status != "ELIGIBLE_FOR_ALL" -> DropClaimResult.FAILED
@@ -26,5 +27,8 @@ enum class DropClaimResult {
 
     /** Accepted without a linked game account. Only the inventory tells whether the reward was given. */
     NOT_LINKED,
+
+    /** Twitch wants an integrity check first. Nothing was claimed. */
+    INTEGRITY,
     FAILED,
 }

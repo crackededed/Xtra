@@ -97,6 +97,9 @@ class DropsRepositoryTest {
         assertTrue(drop(connected = true, "DIRECT_ENTITLEMENT").claimable)
         assertTrue(drop(connected = false, "BADGE").claimable)
         assertTrue(drop(connected = false, "EMOTE").claimable)
+        // Without a usable link address the account still isn't linked.
+        val noLink = inventory(answer(connected = false, link = "", self = complete)) as DropsInventory.Loaded
+        assertFalse(noLink.campaigns.single().drops.single().claimable)
     }
 
     @Test fun `answers without a list say why`() {
@@ -133,6 +136,7 @@ class DropsRepositoryTest {
         assertEquals(DropClaimResult.CLAIMED, result("""{"data":{"claimDropRewards":{"status":"DROP_INSTANCE_ALREADY_CLAIMED"}}}"""))
         // Twitch's real answer on December 23, 2026 to a claim that awarded nothing.
         assertEquals(DropClaimResult.NOT_LINKED, result("""{"data":{"claimDropRewards":{"status":"ELIGIBLE_FOR_ALL","isUserAccountConnected":false}}}"""))
+        assertEquals(DropClaimResult.INTEGRITY, result("""{"errors":[{"message":"failed integrity check"}],"data":{"claimDropRewards":null}}"""))
         assertEquals(DropClaimResult.FAILED, result("""{"data":{"claimDropRewards":null}}"""))
         assertEquals(DropClaimResult.FAILED, result("""{"data":{"claimDropRewards":{"status":"SOMETHING_NEW"}}}"""))
         assertEquals(DropClaimResult.FAILED, result("""{"errors":[{"message":"service timeout"}],"data":{"claimDropRewards":{"status":"ELIGIBLE_FOR_ALL"}}}"""))
