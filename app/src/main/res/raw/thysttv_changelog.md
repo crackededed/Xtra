@@ -1,6 +1,6 @@
 # ThystTV 1.9.0
 
-Rewind a live stream and its chat rewinds with it, even when the broadcast has no recording. You can also follow your Twitch Drops, keep your favorite channels at the top of Following, and hide chat you don't want to read.
+Turn on the local rewind buffer, and the chat rewinds together with a live stream, even when the broadcast has no recording. You can also follow your Twitch Drops, keep your favorite channels at the top of Following, and hide chat you don't want to read.
 
 ## Live rewind and VoDs
 
@@ -14,7 +14,7 @@ Rewind a live stream and its chat rewinds with it, even when the broadcast has n
 
 - When you're signed in, open **Drops** from the three-dot menu on Games, Popular, Following, Saved or Stats. It shows each reward's progress and when the campaign ends. Watching a channel with Drops in ThystTV counts toward them.
 - Press **Claim** when a reward is earned. ThystTV never claims one by itself.
-- Most game rewards can only be claimed after you link your game account, and **Link account** opens that page in your browser. Drops use Twitch's private API, which can change.
+- Most game rewards can only be claimed after you link your game account, and **Link account** opens that page in your browser. Twitch doesn't officially support Drops in other apps, so this page can stop working if Twitch changes something.
 
 ## Following
 
@@ -29,10 +29,10 @@ Rewind a live stream and its chat rewinds with it, even when the broadcast has n
 
 ## Mini-player, casting and settings
 
-- The last item in a list can scroll clear of the mini-player. With free positioning off, fling the mini-player down to close it.
+- The last item in a list can scroll clear of the mini-player. When **Move minimized player freely** is off, swipe the mini-player down quickly to close it.
 - With **Keep casting after exit** on, ending the session from the TV no longer starts the stream on your phone.
 - **Settings → UI → Allow upside-down portrait** turns the app over with your phone. It starts off.
-- Before you turn on the playlist proxy, its setting now says what the provider receives. If you set up an HTTP proxy for ads, live streams use it only during a detected ad break and go direct again afterwards.
+- Under **Proxy settings**, **Use custom proxy** now says what the proxy provider receives before you turn it on. The separate HTTP proxy, if you entered one for ads, is used only during a detected ad break. Both stay off unless you set them up.
 
 ## Upgrading
 
