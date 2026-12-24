@@ -74,6 +74,7 @@ jobs:
         with:
           name: thysttv-debug-apk
           path: app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
 
       # F-Droid builds foss from source; it must never pick up a Google library or the updater.
       - name: Check the foss build has no Google libraries
