@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  contracts:
     runs-on: ubuntu-latest
 
     steps:
@@ -37,10 +37,32 @@ jobs:
           bash -n scripts/release/verify-apk.sh
           bash -n scripts/check-foss-build.sh
 
+  build-full:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
         with:
           cache-provider: basic
+
+      # The cache key is the hash of every Gradle file and an entry can't be updated later, so the
+      # first master run on a new key downloads what the other jobs need before it is saved.
+      - name: Check for a dependency cache
+        id: dependency_cache
+        run: |
+          if [[ -d ~/.gradle/caches/modules-2 ]]; then echo "hit=true"; else echo "hit=false"; fi >> "$GITHUB_OUTPUT"
 
       - name: Generate debug keystore
         run: |
@@ -55,12 +77,8 @@ jobs:
             -keypass 123456 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      # One Gradle run per version: compiling both in one run exhausts the Kotlin daemon's heap.
       - name: Build full debug
         run: ./gradlew assembleFullDebug
-
-      - name: Build foss debug
-        run: ./gradlew assembleFossDebug
 
       - name: Verify structured APK signer integration
         run: |
@@ -72,6 +90,109 @@ jobs:
             exit 1
           fi
 
+      # Only the GitHub (full) version is published; F-Droid builds foss itself.
+      - name: Upload debug APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: thysttv-debug-apk
+          path: app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
+
+      # One Gradle run per version: compiling both in one run exhausts the Kotlin daemon's heap.
+      - name: Complete a new dependency cache
+        if: github.event_name == 'push' && steps.dependency_cache.outputs.hit == 'false'
+        run: |
+          ./gradlew testFullDebugUnitTest
+          ./gradlew assembleFossDebug
+          ./gradlew testFossDebugUnitTest
+          ./gradlew lintFullDebug
+
+  test-full:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+        with:
+          cache-provider: basic
+          # build-full alone writes the shared dependency cache.
+          cache-read-only: true
+
+      - name: Generate debug keystore
+        run: |
+          keytool -genkeypair \
+            -alias debug \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storetype JKS \
+            -keystore app/debug-keystore.jks \
+            -storepass 123456 \
+            -keypass 123456 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Run full unit tests
+        run: ./gradlew testFullDebugUnitTest
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ci-reports-test-full
+          path: |
+            app/build/reports/
+            app/build/test-results/
+
+  foss:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+        with:
+          cache-provider: basic
+          # build-full alone writes the shared dependency cache.
+          cache-read-only: true
+
+      - name: Generate debug keystore
+        run: |
+          keytool -genkeypair \
+            -alias debug \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storetype JKS \
+            -keystore app/debug-keystore.jks \
+            -storepass 123456 \
+            -keypass 123456 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build foss debug
+        run: ./gradlew assembleFossDebug
+
       # F-Droid builds foss from source; it must never pick up a Google library or the updater.
       - name: Check the foss build has no Google libraries
         run: |
@@ -79,11 +200,52 @@ jobs:
           ./gradlew -q :app:dependencies --configuration fossReleaseRuntimeClasspath > foss-dependencies.txt
           bash scripts/check-foss-build.sh foss-dependencies.txt app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
-      - name: Run full unit tests
-        run: ./gradlew testFullDebugUnitTest
-
       - name: Run foss unit tests
         run: ./gradlew testFossDebugUnitTest
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ci-reports-foss
+          path: |
+            app/build/reports/
+            app/build/test-results/
+
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+        with:
+          cache-provider: basic
+          # build-full alone writes the shared dependency cache.
+          cache-read-only: true
+
+      - name: Generate debug keystore
+        run: |
+          keytool -genkeypair \
+            -alias debug \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storetype JKS \
+            -keystore app/debug-keystore.jks \
+            -storepass 123456 \
+            -keypass 123456 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Run lint
         run: ./gradlew lintFullDebug
@@ -92,7 +254,23 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-reports
+          name: ci-reports-lint
           path: |
             app/build/reports/
             app/build/test-results/
+
+  # The one check the master ruleset requires. It passes only when every job above passed.
+  verify:
+    needs: [contracts, build-full, test-full, foss, lint]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "contracts, build-full, test-full, foss, lint: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == "success" ]] || exit 1
+          done
