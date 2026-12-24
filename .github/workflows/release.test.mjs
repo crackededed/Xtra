@@ -112,7 +112,9 @@ test("every checkout step disables persisted credentials", () => {
   const checkouts = workflows
     .flatMap(([name, contents]) => actionSteps(name, contents))
     .filter((step) => step.uses === "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1");
-  assert.equal(checkouts.length, 6);
+  const everyUse = workflows.flatMap(([, contents]) => contents.match(/uses: actions\/checkout@/g) ?? []);
+  assert.ok(checkouts.length > 0);
+  assert.equal(checkouts.length, everyUse.length);
   for (const step of checkouts) {
     assert.equal(
       actionInput(step, "persist-credentials"),
@@ -157,7 +159,9 @@ test("every Gradle setup step selects the basic cache provider", () => {
   const gradleSteps = workflows
     .flatMap(([name, contents]) => actionSteps(name, contents))
     .filter((step) => step.uses === "gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb");
-  assert.equal(gradleSteps.length, 3);
+  const everyUse = workflows.flatMap(([, contents]) => contents.match(/uses: gradle\/actions\/setup-gradle@/g) ?? []);
+  assert.ok(gradleSteps.length > 0);
+  assert.equal(gradleSteps.length, everyUse.length);
   for (const step of gradleSteps) {
     assert.equal(
       actionInput(step, "cache-provider"),
@@ -271,6 +275,22 @@ test("PR CI keeps Google libraries and the updater out of foss", () => {
   assert.match(ciWorkflow, /--configuration fossReleaseRuntimeClasspath/);
   assert.match(ciWorkflow, /bash scripts\/check-foss-build\.sh foss-dependencies\.txt app\/build\/outputs\/apk\/foss\/debug\/app-foss-debug\.apk/);
   assert.match(ciWorkflow, /gradlew testFossDebugUnitTest/);
+});
+
+test("the required verify check fails unless every other CI job passed", () => {
+  const jobs = [...ciWorkflow.split(/^jobs:\s*$/m)[1].matchAll(/^ {2}([\w-]+):\s*$/gm)].map((match) => match[1]);
+  const verify = ciWorkflow.split(/^ {2}verify:\s*$/m)[1] ?? "";
+  const needs = verify.match(/^ {4}needs: \[([^\]]+)\]/m)?.[1].split(/,\s*/) ?? [];
+  assert.deepEqual([...needs, "verify"].sort(), jobs.sort(), "verify must need every other CI job");
+  assert.match(verify, /^ {4}if: always\(\)\s*$/m);
+
+  const script = verify.match(/^ {8}run: \|\s*\r?\n([\s\S]*)/m)[1].replace(/^ {10}/gm, "");
+  const status = (results) =>
+    spawnSync("bash", ["-c", script], { env: { ...process.env, RESULTS: results } }).status;
+  assert.equal(status("success success"), 0);
+  for (const bad of ["failure", "cancelled", "skipped"]) {
+    assert.notEqual(status(`success ${bad} success`), 0, `${bad} must fail verify`);
+  }
 });
 
 test("RC binds run ID and manifest digest through tag metadata", () => {
