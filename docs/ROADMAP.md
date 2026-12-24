@@ -1,6 +1,6 @@
 # Roadmap
 
-## 1.9.0 / code 25
+## 1.9.0 / code 25 (published December 23, 2026)
 
 - Chat that rewinds together with a live stream from the local rewind buffer, and
   replay chat that keeps going after failed requests and on growing recordings.
@@ -14,6 +14,9 @@
 
 The upgrade baseline is 1.8.2. Database version 36 stays unchanged. See
 [release notes](release-notes/1.9.0.md) and [signed upgrade checks](MANUAL_QA.md).
+[GitHub Release 1.9.0](https://github.com/tzii/ThystTV/releases/tag/v1.9.0)
+uses the signed Full APK from `fed102840`. F-Droid tracks the separate FOSS
+companion tag (`foss-v1.9.0`) on the same commit.
 
 After 1.9: resume a VoD by itself after a lost connection stops it, release two chat
 and channel adapters that outlive their views (reported by LeakCanary), and look into a
