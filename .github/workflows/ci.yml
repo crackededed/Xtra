@@ -67,6 +67,14 @@ jobs:
             exit 1
           fi
 
+      # Only the GitHub (full) version is published; F-Droid builds foss itself.
+      - name: Upload debug APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: thysttv-debug-apk
+          path: app/build/outputs/apk/full/debug/*.apk
+
       # F-Droid builds foss from source; it must never pick up a Google library or the updater.
       - name: Check the foss build has no Google libraries
         run: |
