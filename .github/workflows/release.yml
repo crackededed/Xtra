@@ -15,18 +15,10 @@ permissions:
   contents: read
 
 jobs:
-  build_signed_rc:
+  assert_rc_target:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
       - name: Assert dispatch target
         env:
           EXPECTED_RC_SHA: ${{ inputs.expected_rc_sha }}
@@ -46,6 +38,50 @@ jobs:
             echo "expected RC SHA does not match the dispatched commit" >&2
             exit 1
           fi
+
+  # Tests and lint side by side, with no signing secret in the job.
+  check_rc_source:
+    needs: assert_rc_target
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # One Gradle run per version: compiling both in one run exhausts the Kotlin daemon's heap.
+        # AGP only creates unit-test tasks for the debug build type, as in PR CI.
+        task: [testFullDebugUnitTest, testFossDebugUnitTest, lintFullDebug]
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+        with:
+          cache-provider: basic
+          # CI writes the shared dependency cache.
+          cache-read-only: true
+
+      - name: Run ${{ matrix.task }}
+        run: ./gradlew ${{ matrix.task }} --no-daemon --console=plain
+
+  # Decodes the signing key only after every check above has passed.
+  build_signed_rc:
+    needs: [assert_rc_target, check_rc_source]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Validate signing secrets
         env:
@@ -72,6 +108,8 @@ jobs:
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
         with:
           cache-provider: basic
+          # CI writes the shared dependency cache.
+          cache-read-only: true
 
       - name: Read and validate version metadata
         id: version
@@ -88,15 +126,6 @@ jobs:
           node scripts/release/release-metadata.mjs notes "$NOTES_FILE"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-
-      - name: Run unit tests and lint
-        # One Gradle run per version: compiling both in one run exhausts the Kotlin daemon's heap.
-        # AGP only creates unit-test tasks for the debug build type, as in PR CI.
-        run: |
-          set -euo pipefail
-          ./gradlew testFullDebugUnitTest --no-daemon --console=plain
-          ./gradlew testFossDebugUnitTest --no-daemon --console=plain
-          ./gradlew lintFullDebug --no-daemon --console=plain
 
       - name: Decode release keystore and build signed APK
         env:

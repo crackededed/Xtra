@@ -112,7 +112,9 @@ test("every checkout step disables persisted credentials", () => {
   const checkouts = workflows
     .flatMap(([name, contents]) => actionSteps(name, contents))
     .filter((step) => step.uses === "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1");
-  assert.equal(checkouts.length, 6);
+  const everyUse = workflows.flatMap(([, contents]) => contents.match(/uses: actions\/checkout@/g) ?? []);
+  assert.ok(checkouts.length > 0);
+  assert.equal(checkouts.length, everyUse.length);
   for (const step of checkouts) {
     assert.equal(
       actionInput(step, "persist-credentials"),
@@ -157,7 +159,9 @@ test("every Gradle setup step selects the basic cache provider", () => {
   const gradleSteps = workflows
     .flatMap(([name, contents]) => actionSteps(name, contents))
     .filter((step) => step.uses === "gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb");
-  assert.equal(gradleSteps.length, 3);
+  const everyUse = workflows.flatMap(([, contents]) => contents.match(/uses: gradle\/actions\/setup-gradle@/g) ?? []);
+  assert.ok(gradleSteps.length > 0);
+  assert.equal(gradleSteps.length, everyUse.length);
   for (const step of gradleSteps) {
     assert.equal(
       actionInput(step, "cache-provider"),
@@ -246,17 +250,18 @@ test("default and job permissions are least privilege", () => {
 test("keystore handling is guarded and cleaned up", () => {
   assert.match(workflow, /release-keystore\.jks/);
   assert.match(workflow, /if:\s*always\(\)/);
-  // Test and lint must run before the keystore is decoded.
-  const keystoreDecode = workflow.indexOf("base64 --decode > app/release-keystore.jks");
-  const unitTest = workflow.search(/gradlew(\.bat)? testFullDebugUnitTest /);
-  const fossUnitTest = workflow.search(/gradlew(\.bat)? testFossDebugUnitTest /);
-  const lint = workflow.search(/gradlew(\.bat)?[^\n]*lintFullDebug/);
-  assert.ok(keystoreDecode > -1);
-  assert.ok(unitTest > -1 && unitTest < keystoreDecode, "unit tests must precede the keystore decode");
-  assert.ok(fossUnitTest > -1 && fossUnitTest < keystoreDecode, "foss unit tests must precede the keystore decode");
+  // The dispatch target, tests and lint must pass before the job that decodes the keystore starts.
+  const [checks, build] = workflow.split(/^ {2}build_signed_rc:\s*$/m);
+  const promotionStart = build.search(/^ {2}verify_release_tag:\s*$/m);
+  assert.match(build.slice(0, promotionStart), /base64 --decode > app\/release-keystore\.jks/);
+  assert.match(build, /^\s*needs: \[assert_rc_target, check_rc_source\]\s*$/m);
+  assert.doesNotMatch(build.slice(0, build.indexOf("    steps:")), /^ {4}if:/m);
+  assert.match(checks, /^ {4}needs: assert_rc_target$/m);
+  assert.match(checks, /^ {8}task: \[testFullDebugUnitTest, testFossDebugUnitTest, lintFullDebug\]$/m);
+  assert.match(checks, /^ {8}run: \.\/gradlew \$\{\{ matrix\.task \}\} /m);
+  assert.doesNotMatch(checks, /secrets\.|continue-on-error/);
   // AGP creates unit-test tasks only for the debug build type, so a Release one fails the RC.
-  assert.doesNotMatch(workflow, /gradlew[^\n]*ReleaseUnitTest/);
-  assert.ok(lint > -1 && lint < keystoreDecode, "lint must precede the keystore decode");
+  assert.doesNotMatch(workflow, /\w*ReleaseUnitTest/);
 });
 
 test("the release builds and ships only the full version", () => {

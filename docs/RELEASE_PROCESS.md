@@ -67,11 +67,13 @@ Dispatch the release workflow against the frozen SHA:
 gh workflow run release.yml --repo tzii/ThystTV --ref master -f expected_rc_sha=$rcSha
 ```
 
-`build_signed_rc` asserts the dispatch targets `master` at exactly `$rcSha`, runs unit tests
-and lint before decoding any key, decodes `app/release-keystore.jks` with `umask 077` and an
-exit cleanup, builds the signed APK, verifies package/version/code/certificate against the
-pinned official certificate, and uploads the APK, APK checksum, manifest, and manifest
-checksum as artifact `{rc_sha}-{run_id}` with `overwrite: false`.
+`assert_rc_target` asserts the dispatch targets `master` at exactly `$rcSha`.
+`check_rc_source` then runs both versions' unit tests and lint in parallel jobs that hold no
+signing secret. Only when all of them pass does `build_signed_rc` start: it decodes
+`app/release-keystore.jks` with `umask 077` and an exit cleanup, builds the signed APK,
+verifies package/version/code/certificate against the pinned official certificate, and
+uploads the APK, APK checksum, manifest, and manifest checksum as artifact `{rc_sha}-{run_id}`
+with `overwrite: false`.
 
 ## Independent APK and manifest verification
 
