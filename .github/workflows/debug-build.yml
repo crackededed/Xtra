@@ -1,9 +1,8 @@
 name: Debug Build
 
+# Pull requests get this APK from CI, which already builds it. Run this for any other branch.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [ "master" ]
 
 permissions:
   contents: read
