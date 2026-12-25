@@ -278,6 +278,22 @@ test("PR CI keeps Google libraries and the updater out of foss", () => {
   assert.match(ciWorkflow, /gradlew testFossDebugUnitTest/);
 });
 
+test("the required verify check fails unless every other CI job passed", () => {
+  const jobs = [...ciWorkflow.split(/^jobs:\s*$/m)[1].matchAll(/^ {2}([\w-]+):\s*$/gm)].map((match) => match[1]);
+  const verify = ciWorkflow.split(/^ {2}verify:\s*$/m)[1] ?? "";
+  const needs = verify.match(/^ {4}needs: \[([^\]]+)\]/m)?.[1].split(/,\s*/) ?? [];
+  assert.deepEqual([...needs, "verify"].sort(), jobs.sort(), "verify must need every other CI job");
+  assert.match(verify, /^ {4}if: always\(\)\s*$/m);
+
+  const script = verify.match(/^ {8}run: \|\s*\r?\n([\s\S]*)/m)[1].replace(/^ {10}/gm, "");
+  const status = (results) =>
+    spawnSync("bash", ["-c", script], { env: { ...process.env, RESULTS: results } }).status;
+  assert.equal(status("success success"), 0);
+  for (const bad of ["failure", "cancelled", "skipped"]) {
+    assert.notEqual(status(`success ${bad} success`), 0, `${bad} must fail verify`);
+  }
+});
+
 test("RC binds run ID and manifest digest through tag metadata", () => {
   assert.match(workflow, /RC-Workflow-Run/);
   assert.match(workflow, /RC-Manifest-SHA256/);
