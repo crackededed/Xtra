@@ -250,17 +250,18 @@ test("default and job permissions are least privilege", () => {
 test("keystore handling is guarded and cleaned up", () => {
   assert.match(workflow, /release-keystore\.jks/);
   assert.match(workflow, /if:\s*always\(\)/);
-  // Test and lint must run before the keystore is decoded.
-  const keystoreDecode = workflow.indexOf("base64 --decode > app/release-keystore.jks");
-  const unitTest = workflow.search(/gradlew(\.bat)? testFullDebugUnitTest /);
-  const fossUnitTest = workflow.search(/gradlew(\.bat)? testFossDebugUnitTest /);
-  const lint = workflow.search(/gradlew(\.bat)?[^\n]*lintFullDebug/);
-  assert.ok(keystoreDecode > -1);
-  assert.ok(unitTest > -1 && unitTest < keystoreDecode, "unit tests must precede the keystore decode");
-  assert.ok(fossUnitTest > -1 && fossUnitTest < keystoreDecode, "foss unit tests must precede the keystore decode");
+  // The dispatch target, tests and lint must pass before the job that decodes the keystore starts.
+  const [checks, build] = workflow.split(/^ {2}build_signed_rc:\s*$/m);
+  const promotionStart = build.search(/^ {2}verify_release_tag:\s*$/m);
+  assert.match(build.slice(0, promotionStart), /base64 --decode > app\/release-keystore\.jks/);
+  assert.match(build, /^\s*needs: \[assert_rc_target, check_rc_source\]\s*$/m);
+  assert.doesNotMatch(build.slice(0, build.indexOf("    steps:")), /^ {4}if:/m);
+  assert.match(checks, /^ {4}needs: assert_rc_target$/m);
+  assert.match(checks, /^ {8}task: \[testFullDebugUnitTest, testFossDebugUnitTest, lintFullDebug\]$/m);
+  assert.match(checks, /^ {8}run: \.\/gradlew \$\{\{ matrix\.task \}\} /m);
+  assert.doesNotMatch(checks, /secrets\.|continue-on-error/);
   // AGP creates unit-test tasks only for the debug build type, so a Release one fails the RC.
-  assert.doesNotMatch(workflow, /gradlew[^\n]*ReleaseUnitTest/);
-  assert.ok(lint > -1 && lint < keystoreDecode, "lint must precede the keystore decode");
+  assert.doesNotMatch(workflow, /\w*ReleaseUnitTest/);
 });
 
 test("the release builds and ships only the full version", () => {
