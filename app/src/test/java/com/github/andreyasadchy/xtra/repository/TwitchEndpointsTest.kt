@@ -1,7 +1,6 @@
 package com.github.andreyasadchy.xtra.repository
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -9,12 +8,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 class TwitchEndpointsTest {
-
-    @Test
-    fun `GraphQL endpoint is canonical and has no trailing slash`() {
-        assertEquals("https://gql.twitch.tv/gql", TwitchEndpoints.GRAPHQL)
-        assertFalse(TwitchEndpoints.GRAPHQL.endsWith("/"))
-    }
 
     @Test
     fun `production source declares the canonical endpoint once and no trailing copy`() {
