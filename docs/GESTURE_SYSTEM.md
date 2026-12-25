@@ -77,7 +77,7 @@ The `PlayerGestureListener` uses a set of boolean flags to track the current ges
 
 ## Testing
 
-*   **`PlayerGestureHelperTest`**: Unit tests for the math and logic (pure functions). Mocks `Context` for `AudioManager`.
+*   **`PlayerGestureHelperTest`**: Duration labels shown while seeking.
 *   **`PlayerGestureZonePolicyTest`**: Unit tests for horizontal zone selection, including the split-line boundary.
 *   **`PlayerGestureFeedbackStateTest` / `PlayerSurfacePolicyTest`**: Unit tests for feedback presentation and placement (both indicator styles: edge sliders for brightness and volume on every surface, the top slider for seek, speed and pinch, the seek caption with the target time and length, the centered number for every gesture, their compact sizes and pad, the top pill for messages, cutout-symmetric margins on physical sides, level-following icons, pinch start and handle positions).
 *   **`PlayerLevelGesturePolicyTest`**: One-percent brightness and volume levels, the brightness floor and Auto, volume steps (nearest step, only 0% mutes) and a volume swipe continuing from the last one.

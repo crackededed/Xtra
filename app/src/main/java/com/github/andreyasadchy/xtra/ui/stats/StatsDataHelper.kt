@@ -2,7 +2,6 @@ package com.github.andreyasadchy.xtra.ui.stats
 
 import com.github.andreyasadchy.xtra.model.stats.StreamWatchStats
 import com.github.andreyasadchy.xtra.model.stats.StreamerLoyalty
-import kotlin.math.max
 
 /**
  * Helper object containing pure calculation logic for stats views.
@@ -26,25 +25,6 @@ object StatsDataHelper {
         return (0..23).map { hour ->
             (dataMap[hour]?.toFloat() ?: 0f) / maxValue
         }
-    }
-
-    /**
-     * Calculates bar height ratios for a bar chart.
-     * 
-     * @param values List of values to display as bars
-     * @param minMaxValue Minimum value to use as the max scale (default 6 hours)
-     * @return Pair of (list of ratios 0.0-1.0, actual max value used for scale)
-     */
-    fun calculateBarRatios(
-        values: List<Long>,
-        minMaxValue: Long = 6 * 3600L
-    ): Pair<List<Float>, Long> {
-        val actualMax = max(values.maxOrNull() ?: 0L, minMaxValue)
-        if (actualMax == 0L) {
-            return Pair(values.map { 0f }, minMaxValue)
-        }
-        val ratios = values.map { it.toFloat() / actualMax }
-        return Pair(ratios, actualMax)
     }
 
     /**
@@ -74,29 +54,6 @@ object StatsDataHelper {
         val b = (startB + (endB - startB) * f).toInt()
         
         return (a shl 24) or (r shl 16) or (g shl 8) or b
-    }
-
-    /**
-     * Calculates daily average from a list of daily values.
-     * 
-     * @param dailySeconds List of daily watch times in seconds
-     * @return Average seconds per day
-     */
-    fun calculateDailyAverage(dailySeconds: List<Long>): Long {
-        if (dailySeconds.isEmpty()) return 0L
-        return dailySeconds.sum() / dailySeconds.size
-    }
-
-    /**
-     * Formats seconds into hours and minutes components.
-     * 
-     * @param totalSeconds Total seconds to format
-     * @return Pair of (hours, minutes)
-     */
-    fun formatSecondsToHoursMinutes(totalSeconds: Long): Pair<Long, Long> {
-        val hours = totalSeconds / 3600
-        val minutes = (totalSeconds % 3600) / 60
-        return Pair(hours, minutes)
     }
 
     fun buildFavoriteChannels(

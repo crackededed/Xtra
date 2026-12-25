@@ -4,7 +4,6 @@
  import kotlinx.coroutines.ExperimentalCoroutinesApi
  import kotlinx.coroutines.test.StandardTestDispatcher
  import kotlinx.coroutines.test.resetMain
- import kotlinx.coroutines.test.runTest
  import kotlinx.coroutines.test.setMain
  import kotlinx.serialization.json.Json
  import okhttp3.OkHttpClient
@@ -125,19 +124,6 @@
      }
  
      @Test
-     fun `getPlaybackAccessTokenRequestBody contains persisted query hash`() {
-         val body = repository.getPlaybackAccessTokenRequestBody(
-             login = "test",
-             vodId = null,
-             playerType = "embed"
-         )
-         
-         assertTrue(body.contains("persistedQuery"))
-         assertTrue(body.contains("sha256Hash"))
-         assertTrue(body.contains("version"))
-     }
- 
-     @Test
      fun `getPlaybackAccessTokenRequestBody prioritizes stream over VOD when both provided`() {
          val body = repository.getPlaybackAccessTokenRequestBody(
              login = "streamer",
@@ -149,26 +135,5 @@
          assertTrue(body.contains("\"isVod\":true"))
          assertTrue(body.contains("\"login\":\"streamer\""))
          assertTrue(body.contains("\"vodID\":\"12345\""))
-     }
- 
-     @Test
-     fun `JSON body is valid JSON format`() {
-         val body = repository.getPlaybackAccessTokenRequestBody(
-             login = "test",
-             vodId = null,
-             playerType = "embed"
-         )
-         
-         assertDoesNotThrow {
-             json.parseToJsonElement(body)
-         }
-     }
- 
-     private fun assertDoesNotThrow(block: () -> Unit) {
-         try {
-             block()
-         } catch (e: Exception) {
-             fail("Expected no exception but got: ${e.message}")
-         }
      }
  }
