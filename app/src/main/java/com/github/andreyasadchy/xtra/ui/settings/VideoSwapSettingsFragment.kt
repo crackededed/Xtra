@@ -125,7 +125,7 @@ class VideoSwapSettingsFragment : Fragment() {
             itemTouchHelper.attachToRecyclerView(recyclerView)
             viewModel.getVideoSwapItems(
                 VideoSwap(
-                    platform = requireContext().prefs().getString(C.TOKEN_PLATFORM, "web"),
+                    platform = requireContext().prefs().getString(C.TOKEN_PLATFORM, C.DEFAULT_TOKEN_PLATFORM),
                     playerType = requireContext().prefs().getString(C.TOKEN_PLAYER_TYPE, "site"),
                     position = -1,
                 )

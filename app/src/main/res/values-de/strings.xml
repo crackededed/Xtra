@@ -573,8 +573,6 @@
     <string name="show_gif_messages">GIF-Nachrichten anzeigen</string>
     <string name="proxy_timeout">Proxy-Zeitüberschreitung</string>
     <string name="proxy_timeout_summary">Zeitüberschreitung des Proxys in Millisekunden</string>
-    <string name="starting_video_swap">Video-Swap wird gestartet</string>
-    <string name="stopping_video_swap">Video-Swap wird gestoppt</string>
     <string name="starting_proxy">Proxy wird gestartet</string>
     <string name="stopping_proxy">Proxy wird gestoppt</string>
     <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>

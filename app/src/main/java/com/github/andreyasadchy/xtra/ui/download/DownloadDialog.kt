@@ -227,7 +227,7 @@ class DownloadDialog : DialogFragment(), IntegrityDialog.Listener {
                             }
                         }
                     },
-                    platform = requireContext().prefs().getString(C.TOKEN_PLATFORM, "web"),
+                    platform = requireContext().prefs().getString(C.TOKEN_PLATFORM, C.DEFAULT_TOKEN_PLATFORM),
                     playerType = requireContext().prefs().getString(C.TOKEN_PLAYER_TYPE, "site"),
                     supportedCodecs = requireContext().prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264"),
                     enableIntegrity = requireContext().prefs().getBoolean(C.ENABLE_INTEGRITY, false),
@@ -726,7 +726,7 @@ class DownloadDialog : DialogFragment(), IntegrityDialog.Listener {
                             }
                         }
                     },
-                    platform = requireContext().prefs().getString(C.TOKEN_PLATFORM, "web"),
+                    platform = requireContext().prefs().getString(C.TOKEN_PLATFORM, C.DEFAULT_TOKEN_PLATFORM),
                     playerType = requireContext().prefs().getString(C.TOKEN_PLAYER_TYPE, "site"),
                     supportedCodecs = requireContext().prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264"),
                     enableIntegrity = requireContext().prefs().getBoolean(C.ENABLE_INTEGRITY, false),

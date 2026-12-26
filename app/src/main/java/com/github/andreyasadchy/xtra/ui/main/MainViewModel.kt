@@ -1254,14 +1254,13 @@ class MainViewModel(
 
     fun setDefaultVideoSwapItems() {
         viewModelScope.launch(Dispatchers.IO) {
+            val platforms = listOf("ps4", "tvos", "firetv")
+            val items = playerRepository.getVideoSwapItems().sortedBy { it.position }.onEachIndexed { index, item ->
+                item.position = platforms.size + index
+            }
+            playerRepository.updateVideoSwapItems(items)
             playerRepository.saveVideoSwapItems(
-                listOf(
-                    Triple("android", "autoplay", true),
-                    Triple("web", "embed", false),
-                    Triple("web", "popout", false),
-                ).mapIndexed { index, triple ->
-                    VideoSwap(triple.first, triple.second, index, triple.third)
-                }
+                platforms.mapIndexed { index, platform -> VideoSwap(platform, "site", index) }
             )
         }
     }

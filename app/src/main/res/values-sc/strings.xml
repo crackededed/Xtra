@@ -573,8 +573,6 @@
     <string name="show_gif_messages">Mustra sos messàgios GIF</string>
     <string name="proxy_timeout">Tempus màssimu de su serbidore intermediàriu</string>
     <string name="proxy_timeout_summary">Tempus màssimu de isetu de su serbidore intermediàriu, in millisegundos</string>
-    <string name="starting_video_swap">Aviende su càmbiu de vìdeu</string>
-    <string name="stopping_video_swap">Firmende su càmbiu de vìdeu</string>
     <string name="starting_proxy">Aviende su serbidore intermediàriu</string>
     <string name="stopping_proxy">Firmende su serbidore intermediàriu</string>
     <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>

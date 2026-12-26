@@ -203,10 +203,10 @@ class StreamDownloadService : LifecycleService() {
         val endWait = (prefs().getString(C.DOWNLOAD_STREAM_END_WAIT, "15")?.toLongOrNull())?.times(60000L)
         val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(this@StreamDownloadService, prefs().getBoolean(C.TOKEN_INCLUDE_TOKEN_STREAM, true))
-        val platform = prefs().getString(C.TOKEN_PLATFORM, "web")
+        val platform = prefs().getString(C.TOKEN_PLATFORM, C.DEFAULT_TOKEN_PLATFORM)
         val playerType = prefs().getString(C.TOKEN_PLAYER_TYPE, "site")
         val supportedCodecs = prefs().getString(C.TOKEN_SUPPORTED_CODECS, "av1,h265,h264")
-        val useCustomProxy = prefs().getBoolean(C.PLAYER_USE_CUSTOM_PROXY, true)
+        val useCustomProxy = prefs().getBoolean(C.PLAYER_USE_CUSTOM_PROXY, false)
         val customProxyList = if (useCustomProxy) {
             xtraModule.playerRepository.getCustomProxies().filter {
                 it.enabled && !it.url.isNullOrBlank()

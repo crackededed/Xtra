@@ -1386,10 +1386,10 @@ class MainActivity : AppCompatActivity() {
                 putInt(C.SETTINGS_VERSION, 16)
             }
         }
-        if (version < 17) {
+        if (version < 18) {
             viewModel.setDefaultVideoSwapItems()
             prefs.edit {
-                putInt(C.SETTINGS_VERSION, 17)
+                putInt(C.SETTINGS_VERSION, 18)
             }
         }
     }
