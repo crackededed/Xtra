@@ -28,7 +28,7 @@ android {
         minSdk = 21
         targetSdk = 37
         versionCode = 121
-        versionName = "2.61.1"
+        versionName = "2.61.2"
     }
 
     buildTypes {
@@ -66,6 +66,7 @@ android {
         resolutionStrategy.force(listOf(
             "androidx.activity:activity:1.12.0-alpha05",
             "androidx.appcompat:appcompat:1.7.1",
+            "androidx.coordinatorlayout:coordinatorlayout:1.3.0",
             "androidx.core:core:1.17.0",
             "androidx.fragment:fragment:1.8.9",
             "androidx.lifecycle:lifecycle-service:2.10.0-alpha01",
