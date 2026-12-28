@@ -34,7 +34,6 @@
         <activity
             android:name=".ui.main.MainActivity"
             android:launchMode="singleTask"
-            android:screenOrientation="fullUser"
             android:supportsPictureInPicture="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:exported="true">
@@ -53,13 +52,10 @@
                 <data android:host="twitch.tv" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".ui.settings.SettingsActivity"
-            android:screenOrientation="fullUser" />
+        <activity android:name=".ui.settings.SettingsActivity" />
         <activity
             android:name=".ui.login.LoginActivity"
             android:configChanges="orientation|screenSize"
-            android:screenOrientation="fullUser"
             android:windowSoftInputMode="adjustResize" />
 
         <service

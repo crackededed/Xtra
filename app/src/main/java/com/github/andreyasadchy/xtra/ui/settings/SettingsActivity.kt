@@ -887,6 +887,11 @@ class SettingsActivity : AppCompatActivity() {
                     .show()
                 true
             }
+            findPreference<SwitchPreferenceCompat>(C.UI_REVERSE_PORTRAIT)?.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, _ ->
+                (requireActivity() as? SettingsActivity)?.changed = true
+                requireActivity().recreate()
+                true
+            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
