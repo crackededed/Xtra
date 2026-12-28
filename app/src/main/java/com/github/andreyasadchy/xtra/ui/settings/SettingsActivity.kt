@@ -981,6 +981,15 @@ class SettingsActivity : AppCompatActivity() {
                     .show()
                 true
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                findPreference<SwitchPreferenceCompat>(C.UI_REVERSE_PORTRAIT)?.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, _ ->
+                    (requireActivity() as? SettingsActivity)?.changed = true
+                    requireActivity().recreate()
+                    true
+                }
+            } else {
+                findPreference<SwitchPreferenceCompat>(C.UI_REVERSE_PORTRAIT)?.isVisible = false
+            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

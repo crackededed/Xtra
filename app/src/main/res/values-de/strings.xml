@@ -578,4 +578,5 @@
     <string name="starting_proxy">Proxy wird gestartet</string>
     <string name="stopping_proxy">Proxy wird gestoppt</string>
     <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>
+    <string name="enable_reverse_portrait_orientation">Allow rotating to reverse portrait orientation</string>
 </resources>
