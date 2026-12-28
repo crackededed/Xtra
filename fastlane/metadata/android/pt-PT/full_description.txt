@@ -1,0 +1,8 @@
+<i>Xtra for Twitch</i> é um cliente da <a href='https://en.wikipedia.org/wiki/Twitch_(service)' target='_blank'>Twitch</a> pensado para oferecer a melhor experiência para ver transmissões e conversar no chat em dispositivos móveis:
+
+* Suporte para emotes populares com as extensões BetterTTV e FrankerFaceZ
+* Vê VODs e clips com a repetição do chat
+* Transfere VODs para ver offline
+* Continua a ver fora da aplicação com o modo Picture-in-Picture
+* Temporizador para desligar a transmissão automaticamente
+* Interface personalizável com 3 temas de cores diferentes
