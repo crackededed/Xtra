@@ -3,6 +3,7 @@ package com.github.andreyasadchy.xtra.util
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
 import androidx.appcompat.app.AlertDialog
@@ -251,6 +252,9 @@ fun Activity.applyTheme() {
     }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
+    }
+    if (prefs().getBoolean(C.UI_REVERSE_PORTRAIT, false)) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
 }
 

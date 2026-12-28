@@ -100,6 +100,7 @@ object C {
     const val UI_SEARCH_TABS = "ui_search_tabs"
     const val UI_NAME_DISPLAY = "ui_name_display"
     const val UI_STORE_RECENT_SEARCHES = "ui_store_recent_searches"
+    const val UI_REVERSE_PORTRAIT = "ui_reverse_portrait"
     const val UI_THEME_ROUNDED_CORNERS = "ui_theme_rounded_corners_v2"
     const val UI_THEME_REDUCED_PADDING = "ui_theme_reduced_padding"
     const val UI_THEME_COMPACT_TEXT = "ui_theme_compact_text"
