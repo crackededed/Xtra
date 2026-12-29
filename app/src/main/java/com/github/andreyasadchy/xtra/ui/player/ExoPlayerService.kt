@@ -1802,78 +1802,23 @@ class ExoPlayerService : BasePlaybackService() {
                                             }
                                         }
                                         networkLibrary == C.CRONET && xtraModule.cronetEngine.value != null -> {
-                                            val cronetEngine = if (CronetProvider.getAllProviders(this@ExoPlayerService).any { it.isEnabled }) {
-                                                val proxyHeaders = if (!proxyUser.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
-                                                    mapOf("Proxy-Authorization" to Base64.encodeToString("$proxyUser:$proxyPassword".toByteArray(), Base64.NO_WRAP)).entries.toList()
-                                                } else emptyList()
-                                                val builder = CronetEngine.Builder(this@ExoPlayerService).apply {
-                                                    val userAgent = "Cronet/" + defaultUserAgent.substringAfter("Cronet/", "").substringBefore(')')
-                                                    setUserAgent(userAgent)
-                                                    @QuicOptions.Experimental
-                                                    setQuicOptions(QuicOptions.builder().setHandshakeUserAgent(userAgent).build())
-                                                }
-                                                try {
-                                                    @org.chromium.net.ProxyOptions.Experimental
-                                                    builder.setProxyOptions(org.chromium.net.ProxyOptions(
-                                                        listOf(
-                                                            org.chromium.net.Proxy(
-                                                                org.chromium.net.Proxy.HTTP,
-                                                                proxyHost,
-                                                                proxyPort,
-                                                                xtraModule.cronetExecutor.value,
-                                                                object : org.chromium.net.Proxy.Callback() {
-                                                                    override fun onBeforeTunnelRequest(request: Request) {
-                                                                        request.proceed(proxyHeaders)
-                                                                    }
-
-                                                                    override fun onTunnelHeadersReceived(responseHeaders: List<Map.Entry<String?, String?>?>, statusCode: Int): Boolean {
-                                                                        return true
-                                                                    }
-                                                                }
-                                                            )
-                                                        )
-                                                    ))
-                                                } catch (e: UnsupportedOperationException) {
-                                                    null
-                                                }?.build()
-                                            } else null
-                                            if (cronetEngine != null) {
-                                                val response = suspendCancellableCoroutine { continuation ->
-                                                    val timeout = NetworkUtils.CronetTimeout(proxyTimeout.toLong())
-                                                    val request = cronetEngine.newUrlRequestBuilder(
-                                                        playlistUrl,
-                                                        NetworkUtils.ByteArrayCronetCallback(continuation, timeout),
-                                                        xtraModule.cronetExecutor.value
-                                                    ).build()
-                                                    timeout.start(request, continuation)
-                                                    request.start()
-                                                    continuation.invokeOnCancellation {
-                                                        request.cancel()
-                                                        timeout.stop()
+                                            xtraModule.okHttpClient.value.newBuilder().apply {
+                                                val proxyTimeout = proxyTimeout.toLong()
+                                                connectTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                                writeTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                                readTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
+                                                proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort)))
+                                                if (!proxyUser.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
+                                                    proxyAuthenticator { _, response ->
+                                                        response.request.newBuilder().header(
+                                                            "Proxy-Authorization", Credentials.basic(proxyUser, proxyPassword)
+                                                        ).build()
                                                     }
                                                 }
-                                                if (response.info.httpStatusCode in 200..299) {
-                                                    response.body.decodeToString()
+                                            }.build().newCall(Request.Builder().url(playlistUrl).build()).executeAsync().use { response ->
+                                                if (response.isSuccessful) {
+                                                    response.body.string()
                                                 } else null
-                                            } else {
-                                                xtraModule.okHttpClient.value.newBuilder().apply {
-                                                    val proxyTimeout = proxyTimeout.toLong()
-                                                    connectTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
-                                                    writeTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
-                                                    readTimeout(proxyTimeout, TimeUnit.MILLISECONDS)
-                                                    proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort)))
-                                                    if (!proxyUser.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
-                                                        proxyAuthenticator { _, response ->
-                                                            response.request.newBuilder().header(
-                                                                "Proxy-Authorization", Credentials.basic(proxyUser, proxyPassword)
-                                                            ).build()
-                                                        }
-                                                    }
-                                                }.build().newCall(Request.Builder().url(playlistUrl).build()).executeAsync().use { response ->
-                                                    if (response.isSuccessful) {
-                                                        response.body.string()
-                                                    } else null
-                                                }
                                             }
                                         }
                                         else -> {
