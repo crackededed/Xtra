@@ -584,4 +584,5 @@
     <string name="stopping_proxy">Stopping proxy</string>
     <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>
     <string name="enable_reverse_portrait_orientation">Allow rotating to reverse portrait orientation</string>
+    <string name="http_proxy_fix">HTTP proxy fix</string>
 </resources>
