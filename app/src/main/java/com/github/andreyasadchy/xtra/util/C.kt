@@ -286,6 +286,7 @@ object C {
     const val DEBUG_WEBSOCKET_INFO = "debug_websocket_info"
     const val DEBUG_EVENT_SUB_CHAT = "debug_eventsub_chat"
     const val DEBUG_PLAYER_MENU_PLAYLIST_TAGS = "debug_player_menu_playlist_tags"
+    const val DEBUG_HTTP_PROXY_FIX = "debug_http_proxy_fix"
     const val ENABLE_INTEGRITY = "enable_integrity"
     const val USE_WEBVIEW_INTEGRITY = "use_webview_integrity"
     const val GET_ALL_GQL_HEADERS = "get_all_gql_headers"
